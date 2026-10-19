@@ -1,0 +1,121 @@
+{
+  "source": "Maquette sit portfolio.fig",
+  "frame": {
+    "width": 1280,
+    "height": 832
+  },
+  "interactions": [
+    {
+      "source": "21:550",
+      "name": "Menu Bar",
+      "event": "ON_CLICK",
+      "targets": [
+        "44:1207"
+      ]
+    },
+    {
+      "source": "33:165",
+      "name": "Window Controls/Standard",
+      "event": "ON_CLICK",
+      "targets": [
+        "18:462"
+      ]
+    },
+    {
+      "source": "44:1110",
+      "name": "Adobe Apps",
+      "event": "ON_CLICK",
+      "targets": [
+        "50:261"
+      ]
+    },
+    {
+      "source": "44:1110",
+      "name": "Adobe Apps",
+      "event": "ON_HOVER",
+      "targets": [
+        "50:321"
+      ]
+    },
+    {
+      "source": "44:1220",
+      "name": "Menu Bar",
+      "event": "ON_CLICK",
+      "targets": [
+        "18:462"
+      ]
+    },
+    {
+      "source": "50:258",
+      "name": "Capture d’écran 2026-10-16 à 16.47.18 5",
+      "event": "ON_CLICK",
+      "targets": [
+        "54:351"
+      ]
+    },
+    {
+      "source": "50:276",
+      "name": "Menu Bar",
+      "event": "ON_CLICK",
+      "targets": [
+        "50:382"
+      ]
+    },
+    {
+      "source": "50:330",
+      "name": "Adobe Apps",
+      "event": "ON_CLICK",
+      "targets": [
+        "50:261"
+      ]
+    },
+    {
+      "source": "50:336",
+      "name": "Menu Bar",
+      "event": "ON_CLICK",
+      "targets": [
+        "44:1207"
+      ]
+    },
+    {
+      "source": "50:397",
+      "name": "Menu Bar",
+      "event": "ON_CLICK",
+      "targets": [
+        "50:261"
+      ]
+    },
+    {
+      "source": "50:404",
+      "name": "Window Controls/Standard",
+      "event": "ON_CLICK",
+      "targets": [
+        "18:462"
+      ]
+    },
+    {
+      "source": "54:366",
+      "name": "Menu Bar",
+      "event": "ON_CLICK",
+      "targets": [
+        "50:382"
+      ]
+    },
+    {
+      "source": "54:373",
+      "name": "Window Controls/Standard",
+      "event": "ON_CLICK",
+      "targets": [
+        "18:462"
+      ]
+    },
+    {
+      "source": "54:446",
+      "name": "Rectangle 14",
+      "event": "ON_CLICK",
+      "targets": [
+        "50:261"
+      ]
+    }
+  ]
+}

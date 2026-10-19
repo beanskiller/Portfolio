@@ -1,0 +1,1 @@
+{"name":"gabriel-portfolio","version":"1.0.0","private":true,"description":"Reproduction du portfolio Figma de Gabriel Coutisson","scripts":{"start":"node serve.cjs","check":"node --check dist/app.js"}}

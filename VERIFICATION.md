@@ -1,0 +1,17 @@
+# Vérifications
+
+Effectuées sur la version livrée :
+
+- Syntaxe JavaScript vérifiée avec Node.js.
+- Serveur local : réponse HTTP 200 pour l'accueil.
+- Vérification visuelle du bureau et de Photoshop dans le navigateur.
+- Ouverture de Photoshop depuis son icône ; fermeture ; réduction puis restauration ; changement de taille.
+- Masquage du calque : le plan de travail disparaît et l'état du bouton passe à « Afficher le calque ». Réaffichage : le plan de travail revient.
+- Menu Wi-Fi ouvert depuis Photoshop ; désactivation puis réactivation du Wi-Fi simulé ; fermeture du menu.
+- Recherche « photo » : seul Photoshop est proposé.
+- Échap ferme la recherche et rend le focus au bouton de recherche.
+- Bureau et fenêtre Photoshop inspectés dans un cadre de 390 px de largeur, utilisant les véritables règles CSS mobiles du site.
+
+Les vues qui ne contiennent aucun projet dans la source Figma restent vides. Le site est statique : pas de collecte de données, de service de messagerie ni de modification du véritable réseau Wi-Fi.
+
+La publication distante n'a pas abouti : la transmission par l'entrée standard nécessaire au workflow de publication a été refusée par la politique d'approbation de l'environnement. Aucun déploiement n'a été confirmé. La version locale fonctionne indépendamment de cette publication.
