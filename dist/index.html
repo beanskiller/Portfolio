@@ -74,6 +74,13 @@
       <div class="window-titlebar"><div class="traffic-lights"><button class="traffic close" id="close-empty" aria-label="Fermer la fenêtre"><span>×</span></button></div><span id="empty-window-title" class="window-name"></span></div>
       <div class="empty-content"><img id="empty-app-icon" src="assets/illustrator.svg" alt=""><p id="empty-app-name"></p><span>Cet espace est encore vide.</span></div>
     </section>
+    <section id="projects-window" class="app-window projects-window" role="dialog" aria-modal="false" aria-labelledby="projects-title" tabindex="-1" hidden>
+      <div class="window-titlebar"><div class="traffic-lights"><button class="traffic close" id="close-projects" aria-label="Fermer les projets"><span>×</span></button></div><span class="window-name">Galerie de travaux</span></div>
+      <div class="projects-content">
+        <header class="projects-header"><h2 id="projects-title">Mes projets</h2><label id="project-filter-label" hidden>Catégorie <select id="project-filter"></select></label></header>
+        <div class="projects-grid" id="projects-list"></div>
+      </div>
+    </section>
   </main>
 
   <section id="wifi-panel" class="popover wifi-panel" aria-label="Menu Wi-Fi" hidden>
@@ -86,6 +93,7 @@
   </section>
   <section id="info-panel" class="popover info-panel" aria-label="Menu du bureau" hidden></section>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+  <script src="projects-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -15,3 +15,7 @@ Effectuées sur la version livrée :
 Les vues qui ne contiennent aucun projet dans la source Figma restent vides. Le site est statique : pas de collecte de données, de service de messagerie ni de modification du véritable réseau Wi-Fi.
 
 La publication distante n'a pas abouti : la transmission par l'entrée standard nécessaire au workflow de publication a été refusée par la politique d'approbation de l'environnement. Aucun déploiement n'a été confirmé. La version locale fonctionne indépendamment de cette publication.
+
+## Atelier de projets
+
+Vérifié dans Chrome : création d’une fiche, enregistrement après actualisation, import d’une image et texte alternatif, export du fichier du site, sauvegarde JSON, exclusion d’un brouillon de l’export public. Le site affiche le fichier exporté dans Travaux → Tous les projets ; son filtre par catégorie fonctionne. La fenêtre Photoshop et le bouton de visibilité du calque fonctionnent toujours. Le dépôt ne contient pas les données de test.

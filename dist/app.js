@@ -29,7 +29,7 @@
     const rect = button.getBoundingClientRect();
     panel.style.left = `${Math.max(8,Math.min(rect.left,innerWidth-288))}px`;
     if (name === 'works') {
-      panel.innerHTML = `<h2>Travaux</h2>${Object.keys(names).map(key=>`<button class="menu-item" data-app="${key}"><img alt="" src="assets/${key}.${key==='touchdesigner'?'png':'svg'}"><span>${names[key]}</span></button>`).join('')}`;
+      panel.innerHTML = `<h2>Travaux</h2><button class="menu-item" data-action="projects">Tous les projets</button>${Object.keys(names).map(key=>`<button class="menu-item" data-app="${key}"><img alt="" src="assets/${key}.${key==='touchdesigner'?'png':'svg'}"><span>${names[key]}</span></button>`).join('')}`;
     } else if (name === 'about') {
       panel.innerHTML = '<h2>Gabriel Coutisson</h2><p>Bienvenue sur mon bureau créatif.</p><p>Graphisme, image et création numérique.</p>';
     } else if (name === 'contact') {
@@ -49,7 +49,92 @@
     const matches = Object.keys(names).filter(k=>names[k].toLocaleLowerCase('fr').includes(query));
     $('.search-results').innerHTML = matches.length ? matches.map(k=>`<button class="menu-item" data-app="${k}"><img src="assets/${k}.${k==='touchdesigner'?'png':'svg'}" alt=""><span>${names[k]}</span></button>`).join('') : '<p>Aucune application trouvée.</p>';
   }
+  const projectsWindow = $('#projects-window');
+  const projectsFilter = $('#project-filter');
+  const projects = Array.isArray(globalThis.PORTFOLIO_PROJECTS) ? globalThis.PORTFOLIO_PROJECTS.filter(p => p && typeof p.title === 'string') : [];
+  const categories = [...new Set(projects.map(p => p.category).filter(c => typeof c === 'string' && c))];
+  const element = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  function renderProjects() {
+    const grid = $('#projects-list');
+    const filter = projectsFilter.selectedIndex;
+    const visible = filter > 0 ? projects.filter(p => p.category === categories[filter - 1]) : projects;
+    grid.replaceChildren();
+    if (!visible.length) {
+      grid.append(element('p', 'Aucun projet à afficher pour le moment.', 'projects-empty'));
+      return;
+    }
+    for (const p of visible) {
+      const card = element('article', '', 'project-card');
+      const heading = element('h3', p.title);
+      heading.tabIndex = -1;
+      const meta = [p.category, p.year].filter(Boolean).join(' · ');
+      if (meta) card.append(element('p', meta, 'project-meta'));
+      card.append(heading);
+      if (p.description) card.append(element('p', p.description, 'project-description'));
+      const details = element('dl');
+      for (const [label, value] of [['Rôle',p.role],['Outils',p.tools]]) {
+        if (!value) continue;
+        const row = element('div');
+        row.append(element('dt',label),element('dd',value));
+        details.append(row);
+      }
+      if (details.children.length) card.append(details);
+      const visuals = element('div', '', 'project-visuals');
+      for (const m of Array.isArray(p.media) ? p.media : []) {
+        if (!m || typeof m.data !== 'string' || typeof m.type !== 'string' ||
+            !/^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/.test(m.type) ||
+            !m.data.startsWith('data:' + m.type + ';base64,')) continue;
+        const video = m.type.startsWith('video/');
+        const visual = element(video ? 'video' : 'img');
+        if (video) {
+          visual.controls = true; visual.playsInline = true; visual.preload = 'none';
+          visual.setAttribute('aria-label', m.alt || m.name || p.title);
+        } else {
+          visual.alt = m.alt || ''; visual.loading = 'lazy'; visual.decoding = 'async';
+        }
+        visual.src = m.data;
+        visuals.append(visual);
+      }
+      if (visuals.children.length) card.append(visuals);
+      try {
+        const link = new URL(p.link);
+        if (['http:', 'https:'].includes(link.protocol) && !link.username && !link.password) {
+          const a = element('a', 'Voir le projet ou la vidéo', 'project-link');
+          a.href = link.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; card.append(a);
+        }
+      } catch {}
+      grid.append(card);
+    }
+  }
+  function openProjects(opener) {
+    state.projectsOpener = opener?.closest('.popover') ? $('.nav-left [data-action="works"]') : opener;
+    closePanels();
+    const psWasOpen = !$('#photoshop-window').hidden;
+    $('#photoshop-window').hidden = true;
+    if (psWasOpen && state.photoshop) $('#restore-photoshop').hidden = false;
+    $('#empty-window').hidden = true;
+    projectsFilter.replaceChildren(new Option('Toutes'), ...categories.map(c=>new Option(c)));
+    $('#project-filter-label').hidden = categories.length < 2;
+    projectsWindow.hidden = false;
+    renderProjects();
+    $('.projects-content').scrollTop = 0;
+    projectsWindow.focus(); announce('Galerie de projets ouverte');
+  }
+  function hideProjects(restoreFocus = false) {
+    if (projectsWindow.hidden) return;
+    projectsWindow.hidden = true;
+    $$('#projects-window video').forEach(v=>v.pause());
+    if (restoreFocus) state.projectsOpener?.focus();
+  }
+  projectsFilter.addEventListener('change',renderProjects);
+  $('#close-projects').addEventListener('click',()=>hideProjects(true));
   function openApp(app, opener) {
+    hideProjects();
     closePanels(); state.lastApp = app;
     if (app === 'photoshop') {
       if (!state.photoshop) setLayer(true);
@@ -72,7 +157,7 @@
     $('.app-photoshop').focus(); announce('Photoshop fermé');
   }
   function home() {
-    closePanels(); $('#photoshop-window').hidden = true; $('#empty-window').hidden = true;
+    closePanels(); hideProjects(); $('#photoshop-window').hidden = true; $('#empty-window').hidden = true;
     $('#restore-photoshop').hidden = !state.photoshop;
   }
   function setLayer(visible) {
@@ -88,6 +173,7 @@
     if (actionButton) {
       const action = actionButton.dataset.action;
       if (action === 'home') home();
+      else if (action === 'projects') openProjects(actionButton);
       else if (action === 'reset') { home();state.photoshop=false;$('#restore-photoshop').hidden=true;setLayer(true);$('#photoshop-window').classList.remove('restored'); }
       else showPanel(action,actionButton);
       return;
@@ -116,6 +202,7 @@
   document.addEventListener('keydown', event=>{
     if (event.key === 'Escape') {
       if (state.panel) closePanels(true);
+      else if (!projectsWindow.hidden) hideProjects(true);
       else if (!$('#empty-window').hidden) { $('#empty-window').hidden=true;state.appOpener?.focus(); }
       else if (!$('#photoshop-window').hidden) closePhotoshop();
     }
