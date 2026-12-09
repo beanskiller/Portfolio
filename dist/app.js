@@ -129,21 +129,53 @@
     return (Array.isArray(p.media)?p.media:[]).filter(m=>m&&typeof m.data==='string'&&typeof m.type==='string'&&
       /^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/.test(m.type)&&m.data.startsWith('data:'+m.type+';base64,'));
   }
+  const videoSources = new WeakMap();
   function viewer(m,title,lazy=false) {
     const video=m.type.startsWith('video/');
     const visual=element(video?'video':'img');
-    if(video){
-      visual.controls=true;visual.playsInline=true;visual.preload='metadata';
-      visual.setAttribute('aria-label',m.alt||m.name||title);
-    }else{
+    if(!video){
       visual.alt=m.alt||title;if(lazy)visual.loading='lazy';visual.decoding='async';
+      visual.src=m.data;return visual;
     }
-    visual.src=m.data;return visual;
+    visual.controls=true;visual.playsInline=true;visual.preload='metadata';
+    visual.setAttribute('aria-label',m.alt||m.name||title);
+    const ctrl=new AbortController(), source={ctrl,url:null,fallback:false};
+    videoSources.set(visual,source);
+    // Garder les vidéos importées hors de l’attribut src sous forme de chaîne géante.
+    // Le navigateur décode les octets et le lecteur reçoit une URL Blob.
+    fetch(m.data,{signal:ctrl.signal}).then(response=>response.blob()).then(blob=>{
+      if(ctrl.signal.aborted)return;
+      source.url=URL.createObjectURL(blob);
+      visual.src=source.url;
+    }).catch(()=>{
+      if(!ctrl.signal.aborted){source.fallback=true;visual.src=m.data;}
+    });
+    visual.addEventListener('error',()=>{
+      if(ctrl.signal.aborted)return;
+      if(!source.fallback&&source.url){
+        source.fallback=true;visual.src=m.data;
+        URL.revokeObjectURL(source.url);source.url=null;return;
+      }
+      visual.hidden=true;
+      const notice=element('p','Ce navigateur ne peut pas lire cette vidéo.','workspace-media-error');
+      visual.parentElement?.append(notice);
+    });
+    return visual;
   }
   function pauseVideos(where){where.querySelectorAll('video').forEach(v=>v.pause());}
+  function clearMedia(where){
+    where.querySelectorAll('video').forEach(v=>{
+      const source=videoSources.get(v);
+      v.pause();source?.ctrl.abort();
+      v.removeAttribute('src');v.load();
+      if(source?.url)URL.revokeObjectURL(source.url);
+      videoSources.delete(v);
+    });
+    where.replaceChildren();
+  }
   function renderPreview(entry) {
     const pane=$('#project-preview');
-    pauseVideos(pane);pane.replaceChildren();
+    clearMedia(pane);
     if(!entry) {
       pane.append(element('p','Aucun projet dans ce dossier.','explorer-empty'));
       return;
@@ -176,30 +208,68 @@
     renderPreview(current);
     $('#projects-status').textContent=visible.length+(visible.length===1?' projet':' projets')+(current?' · '+current.project.title:'');
   }
-  function navigateFolder(key) {
+  function navigateFolder(key,selectedIndex=-1) {
     folder=key;
-    selected=-1;
+    selected=selectedIndex;
     $('#projects-title').textContent=key==='all'?'Travaux':names[key]+' — Travaux';
     $('#project-location').textContent=key==='all'?'Bureau / Travaux':'Bureau / Travaux / '+names[key];
     renderFolders();
     renderFiles();
     $('#projects-list').scrollTop=0;
   }
-  function openProjects(opener,key='all') {
-    state.projectsOpener=opener?.closest('.popover')?$('.nav-left [data-action="works"]'):opener;
+  const macWindows = window.PortfolioWindows;
+  const dockButtons = new Map(), workspaceMemory = new Map();
+  let galleryMemory=null;
+  function locationButton(key){return dockButtons.get(key)||dockButtons.get('works');}
+  function updateDock(){
+    for(const [key,b] of dockButtons){
+      const showing=key==='works'
+        ? !projectsWindow.hidden&&!projectsWindow.classList.contains('window-leaving')
+        : !workspace.hidden&&!workspace.classList.contains('window-leaving')&&activeApp===key;
+      const minimized=key==='works'?!!galleryMemory:workspaceMemory.has(key);
+      const label=key==='works'?'Travaux':names[key];
+      b.classList.toggle('dock-running',showing||minimized);
+      b.classList.toggle('dock-active',showing);
+      b.setAttribute('aria-label',label+' (Dock)');
+    }
+  }
+  function installDock(){
+    for(const key of ['works',...appKeys]){
+      const label=key==='works'?'Travaux':names[key];
+      const b=button('','dock-item',()=>key==='works'?openProjects(b):openApp(key,b));
+      b.title=label;b.append(icon(key==='works'?'all':key),element('span',label,'dock-label'));
+      dockButtons.set(key,b);$('#desktop-dock').append(b);
+    }
+    $('#desktop-dock').style.setProperty('--dock-count',String(dockButtons.size));
+    updateDock();
+  }
+  function focusBack(element,fallback){
+    const anchored=element?.isConnected&&!element.closest('[hidden]')?element:fallback;
+    anchored?.focus({preventScroll:true});
+  }
+  function openProjects(opener,key='all'){
+    if(!projectsWindow.hidden&&!projectsWindow.classList.contains('window-leaving')){
+      closePanels();projectsWindow.focus({preventScroll:true});return;
+    }
+    state.projectsOpener=opener?.closest('.popover')?state.opener:opener;
     closePanels();
-    closeWorkspace();
-    projectsWindow.hidden=false;
-    navigateFolder(key);
-    projectsWindow.focus();announce($('#projects-title').textContent);
+    if(workspace.classList.contains("window-leaving")){macWindows.hideNow(workspace);clearMedia($("#workspace-stage"));}
+    else parkWorkspace(false);
+    const saved=galleryMemory;galleryMemory=null;
+    navigateFolder(saved?.folder||key,saved?.selected);
+    macWindows.show(projectsWindow,opener?.closest('.popover')?locationButton('works'):opener,saved?.frame);
+    announce($('#projects-title').textContent);updateDock();
   }
-  function hideProjects(restoreFocus=false) {
+  function hideProjects(restoreFocus=false,park=false,animate=true){
     if(projectsWindow.hidden)return;
-    projectsWindow.hidden=true;
-    $$('#projects-window video').forEach(v=>v.pause());
-    if(restoreFocus)state.projectsOpener?.focus();
+    const target=locationButton('works'),origin=state.projectsOpener;
+    galleryMemory=park?{folder,selected,frame:macWindows.geometry(projectsWindow)}:null;
+    const pane=$('#project-preview');
+    pauseVideos(pane);
+    const finish=()=>{clearMedia(pane);if(restoreFocus)focusBack(park?target:origin,target);updateDock();};
+    if(animate){macWindows.hide(projectsWindow,{target,minimize:park,done:finish});updateDock();}
+    else{macWindows.hideNow(projectsWindow);finish();}
   }
-  $('#close-projects').addEventListener('click',()=>hideProjects(true));
   const workspace = $('#workspace-window');
   const workspaceProfiles = {
     photoshop: {stage:'Plan de travail',list:'Documents',mode:'canvas'},
@@ -219,7 +289,7 @@
   let trueSize = false;
   function showWorkspaceMedia() {
     const stage=$('#workspace-stage'),entry=activeProjects[activeProject],zoom=$('#workspace-zoom');
-    pauseVideos(stage);stage.replaceChildren();
+    clearMedia(stage);
     const m=entry&&projectMedia(entry.project)[activeMedium];
     const image=!!m&&m.type.startsWith('image/');
     zoom.hidden=!image;
@@ -229,7 +299,21 @@
     stage.scrollTop=0;stage.scrollLeft=0;
     if(m){
       const frame=element('div','','workspace-artwork'+(image?' artwork-image':''));
-      frame.append(viewer(m,entry.project.title));stage.append(frame);
+      const visual=viewer(m,entry.project.title);
+      frame.append(visual);stage.append(frame);
+      if(visual.tagName==='VIDEO'){
+        const poster=projectMedia(entry.project).find(item=>item.type.startsWith('image/'));
+        if(poster)visual.poster=poster.data;
+        visual.preload='auto';
+        const pending=element('span','Préparation de la vidéo…','workspace-loading');
+        pending.setAttribute('role','status');
+        frame.append(pending);
+        const ready=()=>pending.remove();
+        visual.addEventListener('loadedmetadata',ready,{once:true});
+        visual.addEventListener('error',()=>{
+          if(visual.hidden)ready();
+        });
+      }
     }else{
       const empty=element('div','','workspace-stage-empty');
       empty.append(icon(activeApp),element('p',entry?'Ce projet n’a pas de média à prévisualiser.':'Aucun projet dans ce logiciel.'));
@@ -272,10 +356,20 @@
   }
   function openApp(app,opener) {
     if(!hasApp(app))return;
-    state.workspaceOpener=opener?.closest('.popover')?state.opener:opener;
-    closePanels();hideProjects();
+    if(!workspace.hidden&&!workspace.classList.contains('window-leaving')&&activeApp===app){
+      closePanels();workspace.focus({preventScroll:true});return;
+    }
+    const restoreOpener=opener?.closest('.popover')?state.opener:opener;
+    closePanels();
+    if(projectsWindow.classList.contains('window-leaving')){macWindows.hideNow(projectsWindow);clearMedia($('#project-preview'));}
+    else if(!projectsWindow.hidden)hideProjects(false,true,false);
+    if(!workspace.hidden&&!workspace.classList.contains('window-leaving'))parkWorkspace(false);
+    else if(!workspace.hidden)macWindows.hideNow(workspace);
+    state.workspaceOpener=restoreOpener;
+    const saved=workspaceMemory.get(app);workspaceMemory.delete(app);
     activeApp=app;activeProjects=entries.filter(e=>e.app===app);
-    activeProject=activeProjects.length?0:-1;activeMedium=0;trueSize=false;
+    activeProject=activeProjects.length?Math.min(saved?.project??0,activeProjects.length-1):-1;
+    activeMedium=saved?.medium||0;trueSize=saved?.zoom||false;
     const profile=workspaceProfiles[app];
     workspace.dataset.mode=profile.mode;
     $('#workspace-title').textContent=names[app];
@@ -294,17 +388,35 @@
       list.append(b);
     });
     if(!list.children.length)list.append(element('p','Aucun projet pour le moment.','workspace-info-empty'));
-    workspace.hidden=false;list.scrollTop=0;renderWorkspaceProject();
-    workspace.focus();announce(names[app]+' ouvert');
+    renderWorkspaceProject();
+    macWindows.show(workspace,opener?.closest('.popover')?locationButton(app):opener,saved?.frame);
+    list.scrollTop=0;list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+    const video=$('#workspace-stage video');
+    if(video&&Number.isFinite(saved?.time)&&saved.time>0){
+      const seek=()=>{if(Number.isFinite(video.duration))video.currentTime=Math.min(saved.time,video.duration);};
+      if(video.readyState>0)seek();else video.addEventListener('loadedmetadata',seek,{once:true});
+    }
+    announce(names[app]+' ouvert');updateDock();
   }
-  function closeWorkspace(restoreFocus=false) {
+  function closeWorkspace(restoreFocus=false,park=false,animate=true) {
     if(workspace.hidden)return;
+    const stage=$('#workspace-stage'),target=locationButton(activeApp),origin=state.workspaceOpener;
+    if(park){
+      const video=stage.querySelector('video');
+      workspaceMemory.set(activeApp,{
+        project:activeProject,medium:activeMedium,zoom:trueSize,time:video?.currentTime||0,frame:macWindows.geometry(workspace)
+      });
+    }else workspaceMemory.delete(activeApp);
     pauseVideos(workspace);
-    workspace.hidden=true;
-    if(restoreFocus)state.workspaceOpener?.focus();
+    const finish=()=>{clearMedia(stage);if(restoreFocus)focusBack(park?target:origin,target);updateDock();};
+    if(animate){macWindows.hide(workspace,{target,minimize:park,done:finish});updateDock();}
+    else{macWindows.hideNow(workspace);finish();}
   }
-  $('#workspace-close').addEventListener('click',()=>closeWorkspace(true));
-  $('#workspace-all').addEventListener('click',()=>openProjects(state.workspaceOpener));
+  function parkWorkspace(animate){closeWorkspace(animate,true,animate);}
+  macWindows.wire(workspace,{close:()=>closeWorkspace(true),minimize:()=>parkWorkspace(true)});
+  macWindows.wire(projectsWindow,{close:()=>hideProjects(true),minimize:()=>hideProjects(true,true)});
+  installDock();
+  $('#workspace-all').addEventListener('click',()=>openProjects(locationButton('works')));
   $('#workspace-prev').addEventListener('click',()=>selectWorkspaceProject(activeProject-1));
   $('#workspace-next').addEventListener('click',()=>selectWorkspaceProject(activeProject+1));
   $('#workspace-zoom').addEventListener('click',()=>{
@@ -314,14 +426,20 @@
     $('#workspace-zoom').textContent=trueSize?'Adapter à la fenêtre':'Taille réelle';
     $('#workspace-zoom').setAttribute('aria-pressed',String(trueSize));
   });
-  function home(){closePanels();hideProjects();closeWorkspace();}
+  function home(reset=false){
+    closePanels();
+    if(!projectsWindow.hidden)hideProjects(false,!reset,false);
+    if(!workspace.hidden)closeWorkspace(false,!reset,false);
+    if(reset){galleryMemory=null;workspaceMemory.clear();}
+    updateDock();
+  }
   document.addEventListener('click', (event) => {
     const appButton = event.target.closest('[data-app]');
     if (appButton) { openApp(appButton.dataset.app,appButton); return; }
     const actionButton = event.target.closest('[data-action]');
     if (actionButton) {
       const action = actionButton.dataset.action;
-      if (action === 'home'||action === 'reset') home();
+      if (action === 'home'||action === 'reset') home(action==='reset');
       else if (action === 'projects') openProjects(actionButton);
       else showPanel(action,actionButton);
       return;

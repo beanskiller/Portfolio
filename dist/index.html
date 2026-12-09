@@ -47,7 +47,7 @@
     </div>
     <section id="workspace-window" class="app-window workspace-window" role="dialog" aria-modal="false" aria-labelledby="workspace-title" tabindex="-1" hidden>
       <div class="window-titlebar">
-        <div class="traffic-lights"><button class="traffic close" id="workspace-close" aria-label="Fermer le plan de travail"><span>×</span></button></div>
+        <div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="workspace-close" data-window-control="close" type="button" aria-label="Fermer le plan de travail" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div>
         <h2 class="window-name" id="workspace-title">Plan de travail</h2>
       </div>
       <div class="workspace-toolbar">
@@ -80,7 +80,7 @@
       </footer>
     </section>
     <section id="projects-window" class="app-window projects-window" role="dialog" aria-modal="false" aria-labelledby="projects-title" tabindex="-1" hidden>
-      <div class="window-titlebar"><div class="traffic-lights"><button class="traffic close" id="close-projects" aria-label="Fermer les projets"><span>×</span></button></div><h2 id="projects-title" class="window-name">Travaux</h2></div>
+      <div class="window-titlebar"><div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="close-projects" data-window-control="close" type="button" aria-label="Fermer les projets" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div><h2 id="projects-title" class="window-name">Travaux</h2></div>
       <div class="explorer-toolbar"><span class="folder-icon" aria-hidden="true"></span><span id="project-location">Bureau / Travaux</span></div>
       <div class="explorer-body">
         <aside class="explorer-sidebar" aria-label="Logiciels"><div class="explorer-column-title">Dossiers</div><nav id="project-folders" aria-label="Dossiers de logiciels"></nav></aside>
@@ -89,6 +89,7 @@
       </div>
       <div id="projects-status" class="explorer-status" aria-live="polite"></div>
     </section>
+    <nav id="desktop-dock" class="desktop-dock" aria-label="Dock"></nav>
   </main>
 
   <section id="wifi-panel" class="popover wifi-panel" aria-label="Menu Wi-Fi" hidden>
@@ -102,6 +103,7 @@
   <section id="info-panel" class="popover info-panel" aria-label="Menu du bureau" hidden></section>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
   <script src="projects-data.js"></script>
+  <script src="window-manager.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

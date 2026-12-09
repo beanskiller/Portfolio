@@ -27,3 +27,7 @@ Vérifié dans Chrome : menu Travaux, sélection d’un dossier, aperçu, ouvert
 ## Plans de travail par logiciel
 
 Vérifié dans Chrome : cadre gris commun pour Photoshop et TouchDesigner, ouverture de Datamosh depuis l’icône TouchDesigner, changement de média et zoom dans un projet Photoshop, navigation entre deux projets, aperçu After Effects, état vide InDesign et retour vers Travaux. La version sans cadre Windows XP ne change ni les projets importés ni l’atelier.
+
+## Comportement des fenêtres et lecture vidéo
+
+Vérifié dans Chrome : vidéo de test verticale, source Blob et proportions conservées sans défilement dans le plan de travail, navigation vers un deuxième projet, réduction et restauration de ce même projet via le Dock, agrandissement et retour à la taille initiale, déplacement par la barre de titre, et réduction/restauration de Travaux. La préférence de réduction des mouvements est transmise au gestionnaire de fenêtres.

@@ -54,3 +54,9 @@ Limites de l’atelier : 50 Mo par vidéo (MP4 ou WebM), 12 Mo par image et 65 M
 - Clique sur **Activer la synchronisation locale** : l’atelier utilise le dossier `dist` à côté de `serve.cjs`. Dans Chrome ou Edge en ouverture directe, tu peux aussi choisir ce dossier avec **Relier le dossier du site**. Clique sur **Synchroniser maintenant** pour les projets déjà enregistrés. Ensuite, chaque enregistrement, réorganisation, suppression ou import met la galerie locale à jour. Recharge **Travaux → Tous les projets** pour voir le résultat.
 - Si tu changes de dossier ou si Chrome redemande une permission, utilise **Relier / réautoriser le dossier**. **Délier le dossier** coupe la synchronisation sans supprimer de fichier. **Télécharger l’export** fonctionne toujours sans liaison.
 - Cette liaison écrit seulement `dist/projects-data.js` sur ton ordinateur. Elle ne modifie ni GitHub ni le site en ligne : pour publier, envoie le changement avec GitHub Desktop, puis laisse ton hébergement déployer la branche prévue.
+
+### Naviguer comme sur un Mac
+
+Les fenêtres s’ouvrent depuis les icônes du bureau ou du Dock. Le bouton rouge ferme la fenêtre, le jaune la range dans le Dock sans perdre le projet, et le vert l’agrandit dans la page. Un double-clic dans la barre de titre agrandit ou restaure aussi la fenêtre. Sur ordinateur, glisse la barre de titre pour déplacer une fenêtre. Les animations respectent la préférence de réduction des mouvements du navigateur.
+
+Dans un plan de travail, les médias sont cadrés sans recadrage forcé. Une image peut aussi être affichée à sa taille réelle. La lecture d’une vidéo reste contrôlée par le visiteur.
