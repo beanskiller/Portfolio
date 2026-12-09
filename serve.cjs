@@ -4,6 +4,7 @@ const {randomUUID,randomBytes,createHash,timingSafeEqual}=require('node:crypto')
 const dist=path.join(__dirname,'dist'), atelier=path.join(__dirname,'atelier');
 const port=Number(process.env.PORT||4173), host='127.0.0.1:'+port, origin='http://'+host;
 const target=path.join(dist,'projects-data.js');
+const restorePath=process.env.ATELIER_RESTORE_FILE;
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
 const token=randomBytes(32).toString('hex'), MiB=1024*1024, bodyMax=95*MiB;
 const lengths={id:80,title:160,category:100,year:20,role:160,tools:200,description:12000,link:1000};
@@ -54,7 +55,7 @@ async function api(req,res){
  if(req.method==='GET'){
   const data=await projectFile();
   const empty=/^\s*(?:\/\/[^\n]*\n\s*)?globalThis\.PORTFOLIO_PROJECTS\s*=\s*\[\s*\]\s*;?\s*$/.test(data);
-  json(res,200,{token,rev:stamp(data),empty});return;
+  json(res,200,{token,rev:stamp(data),empty,restoreAvailable:!!restorePath});return;
  }
  if(req.method!=='POST')throw status(405);
  const provided=req.headers['x-atelier-token'];
@@ -79,6 +80,11 @@ http.createServer(async(req,res)=>{
   if(req.headers.host!==host)throw status(403);
   const pathname=decodeURIComponent(new URL(req.url,origin).pathname);
   if(pathname==='/_atelier/projects'){await api(req,res);return;}
+  if(pathname==='/_atelier/restore'){
+   if(!restorePath||req.method!=='POST'||req.headers.origin!==origin||req.headers['x-atelier-token']!==token||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))throw status(403);
+   const check=await fs.lstat(restorePath);if(!check.isFile()||check.size>96*MiB)throw status(409);
+   const data=await fs.readFile(restorePath);res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin','X-Content-Type-Options':'nosniff'});res.end(data);return;
+  }
   if(!['GET','HEAD'].includes(req.method))throw status(405);
   const isEditor=['/atelier','/atelier/','/atelier/index.html'].includes(pathname);
   const root=isEditor?atelier:dist;
