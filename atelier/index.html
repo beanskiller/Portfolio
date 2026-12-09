@@ -39,7 +39,7 @@ label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox
 <label class="full">Description <textarea name="description" maxlength="12000" placeholder="Présente le projet avec tes mots."></textarea></label>
 <label class="full">Lien vidéo ou projet (facultatif) <input name="link" type="url" maxlength="1000" placeholder="https://…"><small>Pour les vidéos longues, privilégie un lien Vimeo ou YouTube.</small></label>
 <div class="full"><label>Médias <input type="file" id="media" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm"></label>
-<small>PNG, JPG, WebP, GIF, AVIF, MP4 ou WebM. 12 Mo par fichier, 16 Mo au total. Le premier média sert de couverture.</small>
+<small>PNG, JPG, WebP, GIF, AVIF, MP4 ou WebM. 50 Mo par vidéo, 12 Mo par image et 65 Mo au total. Le premier média sert de couverture.</small>
 <div class="media" id="previews"></div></div>
 <label class="full"><span><input name="visible" type="checkbox"> Inclure dans l’export de la galerie</span><small>Décoche pour garder le projet en brouillon.</small></label>
 <div class="full row"><button class="primary" type="submit">Enregistrer le projet</button></div>
@@ -52,7 +52,8 @@ label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox
 const q=s=>document.querySelector(s), form=q('#project'), list=q('#list'), status=q('#status');
 const fields={title:160,category:100,year:20,role:160,tools:200,description:12000,link:1000};
 const allowed=new Set(['image/png','image/jpeg','image/webp','image/gif','image/avif','video/mp4','video/webm']);
-const maxFile=12*1024*1024, maxAll=16*1024*1024;
+const MiB=1024*1024, maxVideo=50*MiB, maxImage=12*MiB, maxAll=65*MiB;
+const mediaLimit=type=>type.startsWith('video/')?maxVideo:maxImage;
 const format='atelier-portfolio', version=1;
 let items=[], editing=null, media=[], dirty=false, busy=false, db;
 function note(s,error=false){status.textContent=s;status.dataset.error=error;}
@@ -69,7 +70,7 @@ function checked(data){
   p.media=v.media.map(m=>{
    if(!m||typeof m.name!=='string'||typeof m.alt!=='string'||m.alt.length>170||typeof m.data!=='string'||!allowed.has(m.type)||!m.data.startsWith('data:'+m.type+';base64,')||!/^data:[^,]+,[A-Za-z0-9+/]+={0,2}$/.test(m.data))throw Error('Un média de la sauvegarde est invalide.');
    const bytes=mediaBytes(m);
-   if(!Number.isInteger(bytes)||bytes<=0||bytes>maxFile||(total+=bytes)>maxAll)throw Error('Cette sauvegarde dépasse la limite des médias.');
+   if(!Number.isInteger(bytes)||bytes<=0||bytes>mediaLimit(m.type)||(total+=bytes)>maxAll)throw Error('Cette sauvegarde dépasse la limite des médias.');
    return {type:m.type,data:m.data,name:m.name.slice(0,160),alt:m.alt};
   });return p;
  });
@@ -114,8 +115,10 @@ q('#media').onchange=e=>{const files=Array.from(e.target.files);e.target.value='
  if(!files.length)return;
  if(files.length+media.length>100)throw Error('Limite : 100 médias par projet.');
  const used=items.filter(p=>p.id!==editing).flatMap(p=>p.media).concat(media).reduce((a,m)=>a+mediaBytes(m),0);
- if(files.some(f=>!allowed.has(f.type)||f.size<=0||f.size>maxFile))throw Error('Format non accepté, fichier vide ou fichier de plus de 12 Mo.');
- if(used+files.reduce((a,f)=>a+f.size,0)>maxAll)throw Error('La collection dépasserait 16 Mo de médias. Remplace les vidéos longues par un lien.');
+ if(files.some(f=>!allowed.has(f.type)||f.size<=0))throw Error('Format non accepté ou fichier vide.');
+ const oversized=files.find(f=>f.size>mediaLimit(f.type));
+ if(oversized)throw Error(oversized.name+' dépasse '+(mediaLimit(oversized.type)/MiB)+' Mo.');
+ if(used+files.reduce((a,f)=>a+f.size,0)>maxAll)throw Error('La collection dépasserait 65 Mo de médias. Remplace les vidéos longues par un lien.');
  const added=[];for(const f of files)added.push({name:f.name.slice(0,160),type:f.type,data:await loadFile(f),alt:''});
  media.push(...added);dirty=true;renderMedia();note(added.length+' média(s) ajouté(s). Enregistre la fiche pour les conserver.');
 });};
@@ -130,13 +133,13 @@ form.onsubmit=e=>{e.preventDefault();run(async()=>{
 q('#backup').onclick=()=>run(async()=>{if(!items.length)throw Error('Enregistre au moins un projet avant de sauvegarder.');if(dirty)throw Error('Enregistre la fiche en cours avant de télécharger la sauvegarde.');download('portfolio-sauvegarde.json',JSON.stringify(snapshot()),'application/json');note('Sauvegarde JSON téléchargée, brouillons inclus.');});
 q('#importButton').onclick=()=>{if(!busy&&mayLeave())q('#import').click();};
 q('#import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;run(async()=>{
- if(f.size>24*1024*1024)throw Error('Ce fichier est trop volumineux.');
+ if(f.size>96*MiB)throw Error('Ce fichier est trop volumineux.');
  let doc;try{doc=JSON.parse(await f.text());}catch{throw Error('Ce fichier n’est pas un JSON lisible.');}
  const next=checked(doc);
  if(items.length&&!confirm('Remplacer les '+items.length+' projet(s) actuels par cette sauvegarde ?'))return;
  await setItems(next);edit(null);note(next.length+' projet(s) restauré(s).'+(db?'':' Télécharge une sauvegarde avant de fermer.'));
 });};
-q('#export').onclick=()=>run(async()=>{if(dirty)throw Error('Enregistre la fiche en cours avant d’exporter.');const chosen=items.filter(p=>p.visible);if(!chosen.length&&!confirm('Exporter une galerie vide ? Les projets ne seront plus affichés après le remplacement du fichier.'))return;const publicData=chosen.map(({visible,...p})=>p);download('projects-data.js','globalThis.PORTFOLIO_PROJECTS = '+JSON.stringify(publicData).replace(/</g,'\\u003c')+';\n','text/javascript;charset=utf-8');note('Fichier projects-data.js téléchargé. Remplace-le dans dist. Aucun brouillon n’est inclus.');});
+q('#export').onclick=()=>run(async()=>{if(dirty)throw Error('Enregistre la fiche en cours avant d’exporter.');const chosen=items.filter(p=>p.visible);if(!chosen.length&&!confirm('Exporter une galerie vide ? Les projets ne seront plus affichés après le remplacement du fichier.'))return;const publicData=chosen.map(({visible,...p})=>p);const code='globalThis.PORTFOLIO_PROJECTS = '+JSON.stringify(publicData).replace(/</g,'\\u003c')+';\n';download('projects-data.js',code,'text/javascript;charset=utf-8');note('Fichier projects-data.js téléchargé. Remplace-le dans dist. '+(new Blob([code]).size>25*MiB?'Utilise GitHub Desktop ou Git pour l’envoyer. ':'')+'Aucun brouillon n’est inclus.');});
 window.addEventListener('beforeunload',e=>{if(dirty||(!db&&items.length)){e.preventDefault();e.returnValue='';}});
 (async()=>{busy=true;try{db=await database();const loaded=await read();if(loaded)items=checked(loaded);}catch{db=null;note('Stockage local indisponible. Télécharge une sauvegarde JSON avant de fermer.',true);}finally{busy=false;renderList();}})();
 </script>
