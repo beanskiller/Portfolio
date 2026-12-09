@@ -22,9 +22,7 @@ Ouvrir http://127.0.0.1:4173. Le dossier `dist` peut aussi être hébergé tel q
 
 ## Interactions reproduites
 
-Survol lumineux de Photoshop ; clic pour ouvrir sa fenêtre ; fermeture pour revenir à l'accueil ; ouverture/fermeture du menu Wi-Fi depuis l'accueil et depuis Photoshop ; clic sur l'œil pour masquer le plan de travail transparent ; clic pour le réafficher.
-
-Pour permettre l'utilisation du site hors de Figma : commandes réduire/restaurer et agrandir, fermeture par Échap, navigation clavier, recherche d'applications et menus du bureau. Le Wi-Fi est une simulation locale qui n'affecte pas l'appareil. Les applications du bureau ouvrent directement leur dossier quand elles ont des projets. TouchDesigner reprend le cadre Windows XP ; une application sans projet garde sa fenêtre d’origine. Photoshop conserve son plan de travail simulé. Les menus Contact et Moi ont des contenus minimaux et ne comportent aucune coordonnée inventée.
+Le bureau conserve les icônes, le survol lumineux de Photoshop, la barre de menu et le Wi-Fi simulé (il ne modifie pas la connexion de l’appareil). Les fenêtres se ferment aussi avec Échap. Les applications du bureau ouvrent un plan de travail avec les projets de ce logiciel. La liste à gauche permet de changer de projet, la zone centrale montre les vrais médias et le panneau de droite contient les détails. Les boutons Précédent et Suivant parcourent aussi le dossier. Le cadre de la fenêtre est commun à toutes les applications, y compris TouchDesigner. Les menus Contact et Moi ont des contenus minimaux et ne comportent aucune coordonnée inventée.
 
 ## Contenu personnel
 

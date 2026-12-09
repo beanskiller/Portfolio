@@ -2,7 +2,7 @@
   'use strict';
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
-  const state = { photoshop: false, layer: true, wifi: true, network: 'BAC-PRO-CVPM', panel: null, opener: null, lastApp: 'photoshop' };
+  const state = { wifi: true, network: 'BAC-PRO-CVPM', panel: null, opener: null };
   // La saisie de l’auteur passe avant le classement des anciennes fiches.
   const appAliases = {
     photoshop: /\b(?:adobe photoshop|photoshop|ps)\b/, indesign: /\b(?:in design|indesign|id)\b/,
@@ -107,38 +107,15 @@
       nav.append(b);
     }
   }
-  function renderPreview(entry) {
-    const pane=$('#project-preview');
-    pane.replaceChildren();
-    if(!entry) {
-      pane.append(element('p','Aucun projet dans ce dossier.','explorer-empty'));
-      return;
-    }
+  function renderDetails(pane,entry,showApplication=true) {
     const p=entry.project;
-    const visuals=element('div','','project-visuals');
-    for (const m of Array.isArray(p.media) ? p.media : []) {
-      if (!m || typeof m.data !== 'string' || typeof m.type !== 'string' ||
-          !/^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/.test(m.type) ||
-          !m.data.startsWith('data:' + m.type + ';base64,')) continue;
-      const video=m.type.startsWith('video/');
-      const visual=element(video?'video':'img');
-      if(video){
-        visual.controls=true; visual.playsInline=true; visual.preload='metadata';
-        visual.setAttribute('aria-label',m.alt||m.name||p.title);
-      }else{
-        visual.alt=m.alt||p.title; visual.loading='lazy'; visual.decoding='async';
-      }
-      visual.src=m.data;
-      visuals.append(visual);
-    }
-    pane.append(element('h3',p.title,'preview-title'));
-    if(visuals.children.length)pane.append(visuals);
     const details=element('dl','','preview-details');
-    for(const [label,value] of [['Application',names[entry.app]],['Catégorie',p.category],['Année',p.year],['Rôle',p.role],['Outils',p.tools]]){
+    const fields=[['Application',showApplication?names[entry.app]:''],['Catégorie',p.category],['Année',p.year],['Rôle',p.role],['Outils',p.tools]];
+    for(const [label,value] of fields){
       if(!value)continue;
       const row=element('div');row.append(element('dt',label),element('dd',value));details.append(row);
     }
-    pane.append(details);
+    if(details.children.length)pane.append(details);
     if(p.description)pane.append(element('p',p.description,'project-description'));
     try{
       const link=new URL(p.link);
@@ -147,6 +124,35 @@
         a.href=link.href;a.target='_blank';a.rel='noopener noreferrer';pane.append(a);
       }
     }catch{}
+  }
+  function projectMedia(p) {
+    return (Array.isArray(p.media)?p.media:[]).filter(m=>m&&typeof m.data==='string'&&typeof m.type==='string'&&
+      /^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/.test(m.type)&&m.data.startsWith('data:'+m.type+';base64,'));
+  }
+  function viewer(m,title,lazy=false) {
+    const video=m.type.startsWith('video/');
+    const visual=element(video?'video':'img');
+    if(video){
+      visual.controls=true;visual.playsInline=true;visual.preload='metadata';
+      visual.setAttribute('aria-label',m.alt||m.name||title);
+    }else{
+      visual.alt=m.alt||title;if(lazy)visual.loading='lazy';visual.decoding='async';
+    }
+    visual.src=m.data;return visual;
+  }
+  function pauseVideos(where){where.querySelectorAll('video').forEach(v=>v.pause());}
+  function renderPreview(entry) {
+    const pane=$('#project-preview');
+    pauseVideos(pane);pane.replaceChildren();
+    if(!entry) {
+      pane.append(element('p','Aucun projet dans ce dossier.','explorer-empty'));
+      return;
+    }
+    const p=entry.project,visuals=element('div','','project-visuals');
+    pane.append(element('h3',p.title,'preview-title'));
+    for(const m of projectMedia(p))visuals.append(viewer(m,p.title,true));
+    if(visuals.children.length)pane.append(visuals);
+    renderDetails(pane,entry);
     pane.scrollTop=0;
   }
   function renderFiles() {
@@ -173,10 +179,8 @@
   function navigateFolder(key) {
     folder=key;
     selected=-1;
-    projectsWindow.classList.toggle('projects-xp',key==='touchdesigner');
     $('#projects-title').textContent=key==='all'?'Travaux':names[key]+' — Travaux';
     $('#project-location').textContent=key==='all'?'Bureau / Travaux':'Bureau / Travaux / '+names[key];
-    $('#view-photoshop').hidden=key!=='photoshop';
     renderFolders();
     renderFiles();
     $('#projects-list').scrollTop=0;
@@ -184,10 +188,7 @@
   function openProjects(opener,key='all') {
     state.projectsOpener=opener?.closest('.popover')?$('.nav-left [data-action="works"]'):opener;
     closePanels();
-    const psWasOpen=!$('#photoshop-window').hidden;
-    $('#photoshop-window').hidden=true;
-    if(psWasOpen&&state.photoshop)$('#restore-photoshop').hidden=false;
-    $('#empty-window').hidden=true;
+    closeWorkspace();
     projectsWindow.hidden=false;
     navigateFolder(key);
     projectsWindow.focus();announce($('#projects-title').textContent);
@@ -199,69 +200,134 @@
     if(restoreFocus)state.projectsOpener?.focus();
   }
   $('#close-projects').addEventListener('click',()=>hideProjects(true));
-  $('#view-photoshop').addEventListener('click',()=>openApp('photoshop',$('.app-photoshop'),true));
-  function openApp(app, opener, originalView=false) {
+  const workspace = $('#workspace-window');
+  const workspaceProfiles = {
+    photoshop: {stage:'Plan de travail',list:'Documents',mode:'canvas'},
+    illustrator: {stage:'Plan de travail',list:'Planches',mode:'canvas'},
+    indesign: {stage:'Planche',list:'Publications',mode:'layout'},
+    aftereffects: {stage:'Composition',list:'Compositions',mode:'motion'},
+    premiere: {stage:'Moniteur du programme',list:'Séquences',mode:'motion'},
+    touchdesigner: {stage:'Sortie vidéo',list:'Patches',mode:'node'},
+    blender: {stage:'Rendu',list:'Scènes',mode:'render'},
+    figma: {stage:'Frame',list:'Maquettes',mode:'layout'},
+    other: {stage:'Aperçu',list:'Projets',mode:'canvas'}
+  };
+  let activeApp = 'photoshop';
+  let activeProjects = [];
+  let activeProject = -1;
+  let activeMedium = 0;
+  let trueSize = false;
+  function showWorkspaceMedia() {
+    const stage=$('#workspace-stage'),entry=activeProjects[activeProject],zoom=$('#workspace-zoom');
+    pauseVideos(stage);stage.replaceChildren();
+    const m=entry&&projectMedia(entry.project)[activeMedium];
+    const image=!!m&&m.type.startsWith('image/');
+    zoom.hidden=!image;
+    zoom.textContent=trueSize&&image?'Adapter à la fenêtre':'Taille réelle';
+    zoom.setAttribute('aria-pressed',String(trueSize&&image));
+    stage.classList.toggle('actual-size',trueSize&&image);
+    stage.scrollTop=0;stage.scrollLeft=0;
+    if(m){
+      const frame=element('div','','workspace-artwork'+(image?' artwork-image':''));
+      frame.append(viewer(m,entry.project.title));stage.append(frame);
+    }else{
+      const empty=element('div','','workspace-stage-empty');
+      empty.append(icon(activeApp),element('p',entry?'Ce projet n’a pas de média à prévisualiser.':'Aucun projet dans ce logiciel.'));
+      stage.append(empty);
+    }
+    for(const b of $('#workspace-media').children)b.setAttribute('aria-pressed',String(Number(b.dataset.medium)===activeMedium));
+  }
+  function selectWorkspaceProject(i,fromList=false) {
+    if(i<0||i>=activeProjects.length)return;
+    activeProject=i;activeMedium=0;trueSize=false;
+    renderWorkspaceProject();
+    if(fromList)$('#workspace-projects').querySelector('[aria-pressed="true"]')?.focus();
+    else $('#workspace-projects').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+  }
+  function renderWorkspaceProject() {
+    const entry=activeProjects[activeProject];
+    const count=activeProjects.length,list=$('#workspace-projects'),files=$('#workspace-media'),meta=$('#workspace-properties');
+    for(const b of list.children)b.setAttribute('aria-pressed',String(Number(b.dataset.project)===activeProject));
+    $('#workspace-project-title').textContent=entry?entry.project.title:'Aucun document ouvert';
+    $('#workspace-count').textContent=entry?'Projet '+(activeProject+1)+' sur '+count:'Aucun projet';
+    $('#workspace-prev').disabled=activeProject<=0;
+    $('#workspace-next').disabled=activeProject<0||activeProject>=count-1;
+    files.replaceChildren();meta.replaceChildren();
+    if(entry){
+      const media=projectMedia(entry.project);
+      if(media.length>1)media.forEach((m,i)=>{
+        const kind=m.type.startsWith('video/')?'Vidéo':'Image';
+        const b=button(kind+' '+(i+1),'workspace-media-button',()=>{
+          activeMedium=i;trueSize=false;showWorkspaceMedia();
+        });
+        b.dataset.medium=String(i);b.setAttribute('aria-pressed',String(i===activeMedium));
+        files.append(b);
+      });
+      renderDetails(meta,entry,false);
+    }
+    if(!meta.children.length)meta.append(element('p',entry?'Pas de détails supplémentaires.':'Les détails du projet s’afficheront ici.','workspace-info-empty'));
+    files.hidden=!files.children.length;
+    $('#workspace-main').scrollTop=0;
+    showWorkspaceMedia();
+  }
+  function openApp(app,opener) {
     if(!hasApp(app))return;
-    if(!originalView&&opener?.id!=='restore-photoshop'&&entries.some(e=>e.app===app)){
-      openProjects(opener,app);return;
-    }
-    if(!desktopApps.has(app)){openProjects(opener,app);return;}
-    hideProjects();
-    closePanels(); state.lastApp = app;
-    if (app === 'photoshop') {
-      if (!state.photoshop) setLayer(true);
-      state.photoshop = true; $('#photoshop-window').hidden = false;
-      $('#restore-photoshop').hidden = true; $('#empty-window').hidden = true;
-      $('#photoshop-window').focus(); announce('Photoshop ouvert');
-    } else {
-      const window = $('#empty-window'); window.classList.toggle('xp',app === 'touchdesigner');
-      $('#empty-window-title').textContent = app === 'touchdesigner' ? 'Window xp' : names[app];
-      $('#empty-app-name').textContent = names[app];
-      $('#empty-app-icon').src = `assets/${app}.${app==='touchdesigner'?'png':'svg'}`;
-      window.setAttribute('aria-label',names[app]);window.hidden = false;window.focus();
-      announce(`${names[app]} : cet espace est encore vide`);
-    }
-    if (opener) state.appOpener = opener;
+    state.workspaceOpener=opener?.closest('.popover')?state.opener:opener;
+    closePanels();hideProjects();
+    activeApp=app;activeProjects=entries.filter(e=>e.app===app);
+    activeProject=activeProjects.length?0:-1;activeMedium=0;trueSize=false;
+    const profile=workspaceProfiles[app];
+    workspace.dataset.mode=profile.mode;
+    $('#workspace-title').textContent=names[app];
+    $('#workspace-app-icon').replaceChildren(icon(app));
+    $('#workspace-stage-label').textContent=profile.stage;
+    $('#workspace-list-label').textContent=profile.list;
+    const list=$('#workspace-projects');
+    list.replaceChildren();
+    activeProjects.forEach((entry,i)=>{
+      const b=button('','workspace-project-button',()=>selectWorkspaceProject(i,true));
+      const m=projectMedia(entry.project)[0];
+      if(m&&m.type.startsWith('image/')){
+        const thumbnail=viewer(m,entry.project.title,true);thumbnail.alt='';b.append(thumbnail);
+      }else b.append(element('span','',m?'workspace-film-icon':'file-icon'));
+      b.append(element('span',entry.project.title));b.dataset.project=String(i);
+      list.append(b);
+    });
+    if(!list.children.length)list.append(element('p','Aucun projet pour le moment.','workspace-info-empty'));
+    workspace.hidden=false;list.scrollTop=0;renderWorkspaceProject();
+    workspace.focus();announce(names[app]+' ouvert');
   }
-  function closePhotoshop() {
-    state.photoshop = false; $('#photoshop-window').hidden = true;
-    $('#restore-photoshop').hidden = true; $('#photoshop-window').classList.remove('restored');
-    $('.app-photoshop').focus(); announce('Photoshop fermé');
+  function closeWorkspace(restoreFocus=false) {
+    if(workspace.hidden)return;
+    pauseVideos(workspace);
+    workspace.hidden=true;
+    if(restoreFocus)state.workspaceOpener?.focus();
   }
-  function home() {
-    closePanels(); hideProjects(); $('#photoshop-window').hidden = true; $('#empty-window').hidden = true;
-    $('#restore-photoshop').hidden = !state.photoshop;
-  }
-  function setLayer(visible) {
-    state.layer = visible; $('#artboard').hidden = !visible;
-    $('#layer-visibility').setAttribute('aria-pressed',String(visible));
-    $('#layer-visibility').setAttribute('aria-label',visible?'Masquer le calque':'Afficher le calque');
-    announce(visible?'Calque affiché':'Calque masqué');
-  }
+  $('#workspace-close').addEventListener('click',()=>closeWorkspace(true));
+  $('#workspace-all').addEventListener('click',()=>openProjects(state.workspaceOpener));
+  $('#workspace-prev').addEventListener('click',()=>selectWorkspaceProject(activeProject-1));
+  $('#workspace-next').addEventListener('click',()=>selectWorkspaceProject(activeProject+1));
+  $('#workspace-zoom').addEventListener('click',()=>{
+    trueSize=!trueSize;
+    // Ce bouton ne concerne que les images. Il ne recharge pas le média.
+    $('#workspace-stage').classList.toggle('actual-size',trueSize);
+    $('#workspace-zoom').textContent=trueSize?'Adapter à la fenêtre':'Taille réelle';
+    $('#workspace-zoom').setAttribute('aria-pressed',String(trueSize));
+  });
+  function home(){closePanels();hideProjects();closeWorkspace();}
   document.addEventListener('click', (event) => {
     const appButton = event.target.closest('[data-app]');
     if (appButton) { openApp(appButton.dataset.app,appButton); return; }
     const actionButton = event.target.closest('[data-action]');
     if (actionButton) {
       const action = actionButton.dataset.action;
-      if (action === 'home') home();
+      if (action === 'home'||action === 'reset') home();
       else if (action === 'projects') openProjects(actionButton);
-      else if (action === 'reset') { home();state.photoshop=false;$('#restore-photoshop').hidden=true;setLayer(true);$('#photoshop-window').classList.remove('restored'); }
       else showPanel(action,actionButton);
       return;
     }
     if (!event.target.closest('.popover')) closePanels();
   });
-  $$('#photoshop-window [data-window-action]').forEach(button => button.addEventListener('click', () => {
-    const action = button.dataset.windowAction;
-    if (action === 'close') closePhotoshop();
-    if (action === 'minimize') { $('#photoshop-window').hidden = true;$('#restore-photoshop').hidden = false;$('#restore-photoshop').focus();announce('Photoshop réduit'); }
-    if (action === 'maximize') { $('#photoshop-window').classList.toggle('restored');announce('Taille de la fenêtre modifiée'); }
-  }));
-  $('#ps-titlebar').addEventListener('dblclick',e=>{if(!e.target.closest('button'))$('#photoshop-window').classList.toggle('restored');});
-  $('#layer-visibility').addEventListener('click',()=>setLayer(!state.layer));
-  $('.layer-select').addEventListener('click',()=>{announce('Layers 1 sélectionné');});
-  $('#close-empty').addEventListener('click',()=>{$('#empty-window').hidden=true;state.appOpener?.focus();});
   $('#wifi-switch').addEventListener('click',()=>{
     state.wifi=!state.wifi; $('#wifi-switch').setAttribute('aria-checked',String(state.wifi));
     $('#wifi-networks').hidden=!state.wifi; document.body.classList.toggle('wifi-off',!state.wifi);
@@ -275,8 +341,7 @@
     if (event.key === 'Escape') {
       if (state.panel) closePanels(true);
       else if (!projectsWindow.hidden) hideProjects(true);
-      else if (!$('#empty-window').hidden) { $('#empty-window').hidden=true;state.appOpener?.focus(); }
-      else if (!$('#photoshop-window').hidden) closePhotoshop();
+      else if (!workspace.hidden) closeWorkspace(true);
     }
   });
 })();

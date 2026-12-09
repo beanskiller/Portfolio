@@ -23,3 +23,7 @@ Vérifié dans Chrome : création d’une fiche, enregistrement après actualisa
 ## Explorateur et classement des travaux
 
 Vérifié dans Chrome : menu Travaux, sélection d’un dossier, aperçu, ouverture directe d’un projet depuis TouchDesigner et Photoshop, priorité au dossier choisi sur les outils saisis, et accès au plan de travail initial de Photoshop. Le choix du logiciel est présent dans un export créé par l’atelier ; la validation du serveur conserve ce choix et accepte les anciennes fiches. Les données de test restent hors du dépôt.
+
+## Plans de travail par logiciel
+
+Vérifié dans Chrome : cadre gris commun pour Photoshop et TouchDesigner, ouverture de Datamosh depuis l’icône TouchDesigner, changement de média et zoom dans un projet Photoshop, navigation entre deux projets, aperçu After Effects, état vide InDesign et retour vers Travaux. La version sans cadre Windows XP ne change ni les projets importés ni l’atelier.
