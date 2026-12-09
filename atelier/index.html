@@ -22,6 +22,7 @@ label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox
 <button type="button" class="primary" id="new">+ Nouveau projet</button>
 <button type="button" id="backup">Sauvegarder en JSON</button>
 <button type="button" id="importButton">Importer un JSON</button>
+<button type="button" id="restoreLocal" hidden>Restaurer la sauvegarde locale</button>
 <input type="file" id="import" hidden>
 <button type="button" id="linkSite">Relier le dossier du site</button>
 <button type="button" id="syncSite" hidden>Synchroniser maintenant</button>
@@ -212,15 +213,24 @@ form.onsubmit=e=>{e.preventDefault();run(async()=>{
 });};
 q('#backup').onclick=()=>run(async()=>{if(!items.length)throw Error('Enregistre au moins un projet avant de sauvegarder.');if(dirty)throw Error('Enregistre la fiche en cours avant de télécharger la sauvegarde.');download('portfolio-sauvegarde.json',JSON.stringify(snapshot()),'application/json');note('Sauvegarde JSON téléchargée, brouillons inclus.');});
 q('#importButton').onclick=()=>{if(!busy&&mayLeave())q('#import').click();};
-q('#import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;run(async()=>{
+async function restoreFrom(f){
  if(f.size>96*MiB)throw Error('Ce fichier est trop volumineux.');
  let doc;try{doc=JSON.parse(await f.text());}catch{throw Error('Ce fichier n’est pas un JSON lisible.');}
  const next=checked(doc);
  if(items.length&&!confirm('Remplacer les '+items.length+' projet(s) actuels par cette sauvegarde ?'))return;
  const sync=await setItems(next);edit(null);note(next.length+' projet(s) restauré(s).'+(db?'':' Télécharge une sauvegarde avant de fermer.')+sync);
-});};
+ return true;
+}
+q('#import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run(()=>restoreFrom(f));};
+q('#restoreLocal').onclick=()=>run(async()=>{
+ if(!mayLeave())return;
+ const state=await siteRequest();if(!state.restoreAvailable)throw Error('Sauvegarde locale indisponible.');
+ const result=await fetch('/_atelier/restore',{method:'POST',headers:{'X-Atelier-Token':localToken}});
+ if(!result.ok)throw Error('Impossible de lire la sauvegarde locale.');
+ const done=await restoreFrom(await result.blob());if(done)q('#restoreLocal').hidden=true;
+});
 q('#export').onclick=()=>run(async()=>{if(dirty)throw Error('Enregistre la fiche en cours avant d’exporter.');const chosen=items.filter(p=>p.visible);if(!chosen.length&&!confirm('Exporter une galerie vide ? Les projets ne seront plus affichés après le remplacement du fichier.'))return;const code=exportCode();download('projects-data.js',code,'text/javascript;charset=utf-8');note('Fichier projects-data.js téléchargé. Remplace-le dans dist. '+(new Blob([code]).size>25*MiB?'Utilise GitHub Desktop ou Git pour l’envoyer. ':'')+'Aucun brouillon n’est inclus.');});
 window.addEventListener('beforeunload',e=>{if(dirty||(!db&&items.length)){e.preventDefault();e.returnValue='';}});
-(async()=>{busy=true;try{db=await database();const loaded=await read();if(loaded)items=checked(loaded);try{linkedSite=await read('linkedSite')||null;}catch{linkedSite=null;}}catch{db=null;note('Stockage local indisponible. Télécharge une sauvegarde JSON avant de fermer.',true);}finally{busy=false;renderList();siteStatus();}})();
+(async()=>{busy=true;try{db=await database();const loaded=await read();if(loaded)items=checked(loaded);try{linkedSite=await read('linkedSite')||null;}catch{linkedSite=null;}}catch{db=null;note('Stockage local indisponible. Télécharge une sauvegarde JSON avant de fermer.',true);}finally{busy=false;renderList();siteStatus();if(localEditor)try{const state=await siteRequest();q('#restoreLocal').hidden=!state.restoreAvailable||items.length>0;}catch{}}})();
 </script>
 </body></html>
