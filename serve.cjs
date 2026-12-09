@@ -8,6 +8,7 @@ const restorePath=process.env.ATELIER_RESTORE_FILE;
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
 const token=randomBytes(32).toString('hex'), MiB=1024*1024, bodyMax=95*MiB;
 const lengths={id:80,title:160,category:100,year:20,role:160,tools:200,description:12000,link:1000};
+const projectApps=new Set(['','photoshop','indesign','illustrator','premiere','aftereffects','touchdesigner','blender','figma','other']);
 const mediaType=/^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/;
 let writing=false;
 function status(code){return Object.assign(new Error('Requête refusée'),{status:code});}
@@ -25,6 +26,8 @@ function validated(value){
   for(const [k,max] of Object.entries(lengths)){if(typeof p[k]!=='string'||p[k].length>max)throw status(400);out[k]=p[k];}
   if(!/^[a-zA-Z0-9_-]{1,80}$/.test(out.id)||ids.has(out.id)||!out.title.trim())throw status(400);
   ids.add(out.id);
+  if(p.app!==undefined&&!projectApps.has(p.app))throw status(400);
+  out.app=p.app??'';
   if(out.link){let u;try{u=new URL(out.link);}catch{throw status(400);}
    if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw status(400);out.link=u.href;}
   out.media=p.media.map(m=>{

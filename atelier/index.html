@@ -10,7 +10,7 @@
 .eyebrow{letter-spacing:.14em;text-transform:uppercase;font:700 13px ui-monospace,monospace;color:var(--accent)}h1{font-size:clamp(34px,6vw,64px);line-height:1.04;margin:12px 0}h2,h3,p{margin:0 0 .65rem}p,.muted{color:var(--sub)}
 .window{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:0 15px 40px #09061480}.bar{background:#322744;padding:9px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;font-weight:700}.marks{color:var(--accent);letter-spacing:5px}.actions,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.actions{margin:22px 0 12px}.layout{display:grid;grid-template-columns:minmax(235px,1fr) minmax(0,2fr);gap:16px}.pad{padding:16px}.project{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.project:last-child{border-bottom:0}
 button,.button{font:inherit;font-weight:650;padding:7px 12px;background:#302744;border:1px solid #736093;border-radius:6px;color:var(--text);cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.primary{background:var(--accent);color:#1b102d;border-color:var(--accent)}:focus-visible{outline:2px solid #eadbff;outline-offset:3px}
-label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox]),textarea{width:100%;min-width:0;background:#151123;border:1px solid #74618f;color:var(--text);font:inherit;border-radius:6px;padding:8px}textarea{resize:vertical;min-height:126px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.full{grid-column:1/-1}.badge{display:inline-block;font-size:13px;padding:1px 6px;border:1px solid var(--line);border-radius:5px;margin-left:7px;color:var(--sub)}.small,small{font-size:14px;color:var(--sub)}.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:9px 0}.media:empty{display:none}.thumb{display:grid;align-content:start;gap:6px;min-width:0;background:#151123;padding:8px;border-radius:6px;overflow-wrap:anywhere}.thumb img,.thumb video{width:100%;height:90px;object-fit:contain;background:#0c0914}.thumb button{font-size:14px;justify-self:start}
+label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox]),textarea,select{width:100%;min-width:0;background:#151123;border:1px solid #74618f;color:var(--text);font:inherit;border-radius:6px;padding:8px}textarea{resize:vertical;min-height:126px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.full{grid-column:1/-1}.badge{display:inline-block;font-size:13px;padding:1px 6px;border:1px solid var(--line);border-radius:5px;margin-left:7px;color:var(--sub)}.small,small{font-size:14px;color:var(--sub)}.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:9px 0}.media:empty{display:none}.thumb{display:grid;align-content:start;gap:6px;min-width:0;background:#151123;padding:8px;border-radius:6px;overflow-wrap:anywhere}.thumb img,.thumb video{width:100%;height:90px;object-fit:contain;background:#0c0914}.thumb button{font-size:14px;justify-self:start}
 #status{min-height:26px;margin:8px 0}#status[data-error=true]{color:#ffbdbf}[hidden]{display:none!important}@media(max-width:680px){.layout,.fields{grid-template-columns:1fr}}
 </style>
 </head>
@@ -41,6 +41,16 @@ label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox
 <label>Année <input name="year" maxlength="20" inputmode="numeric" placeholder="Ex. : 2026"></label>
 <label>Mon rôle <input name="role" maxlength="160" placeholder="Ex. : Création des visuels"></label>
 <label>Outils <input name="tools" maxlength="200" placeholder="Ex. : TouchDesigner, Blender"></label>
+<label class="full">Dossier du logiciel
+<select name="app">
+<option value="">Automatique, selon les outils indiqués</option>
+<option value="photoshop">Photoshop</option><option value="indesign">InDesign</option>
+<option value="illustrator">Illustrator</option><option value="premiere">Premiere Pro</option>
+<option value="aftereffects">After Effects</option><option value="touchdesigner">TouchDesigner</option>
+<option value="blender">Blender</option><option value="figma">Figma</option><option value="other">Autres logiciels</option>
+</select>
+<small>Si tu as utilisé plusieurs logiciels, choisis celui dans lequel tu veux retrouver la fiche sur le site.</small>
+</label>
 <label class="full">Description <textarea name="description" maxlength="12000" placeholder="Présente le projet avec tes mots."></textarea></label>
 <label class="full">Lien vidéo ou projet (facultatif) <input name="link" type="url" maxlength="1000" placeholder="https://…"><small>Pour les vidéos longues, privilégie un lien Vimeo ou YouTube.</small></label>
 <div class="full"><label>Médias <input type="file" id="media" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm"></label>
@@ -56,6 +66,7 @@ label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox
 'use strict';
 const q=s=>document.querySelector(s), form=q('#project'), list=q('#list'), status=q('#status');
 const fields={title:160,category:100,year:20,role:160,tools:200,description:12000,link:1000};
+const projectApps=new Set(['','photoshop','indesign','illustrator','premiere','aftereffects','touchdesigner','blender','figma','other']);
 const allowed=new Set(['image/png','image/jpeg','image/webp','image/gif','image/avif','video/mp4','video/webm']);
 const MiB=1024*1024, maxVideo=50*MiB, maxImage=12*MiB, maxAll=65*MiB;
 const mediaLimit=type=>type.startsWith('video/')?maxVideo:maxImage;
@@ -71,7 +82,7 @@ function checked(data){
  const ids=new Set();let total=0;
  return data.projects.map(v=>{
   if(!v||typeof v.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(v.id)||ids.has(v.id)||typeof v.visible!=='boolean'||!Array.isArray(v.media)||v.media.length>100)throw Error('Une fiche de la sauvegarde est invalide.');
-  ids.add(v.id);const p={id:v.id,visible:v.visible};
+  ids.add(v.id);const p={id:v.id,visible:v.visible,app:projectApps.has(v.app)?v.app:''};
   for(const [k,max] of Object.entries(fields)){if(typeof v[k]!=='string'||v[k].length>max)throw Error('Un champ de la sauvegarde est invalide.');p[k]=v[k];}
   if(!p.title.trim())throw Error('Chaque projet doit avoir un titre.');p.link=url(p.link);
   p.media=v.media.map(m=>{
@@ -161,7 +172,7 @@ q('#unlinkSite').onclick=()=>run(async()=>{
  linkedSite=null;siteStatus();note('Dossier délié. Aucun fichier du site n’a été modifié.');
 });
 function btn(s,fn){const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=fn;return b;}
-function edit(p){editing=p?.id??null;for(const k of Object.keys(fields))form.elements.namedItem(k).value=p?.[k]??'';form.elements.visible.checked=p?.visible??false;media=(p?.media??[]).map(m=>({...m}));dirty=false;q('#editorLabel').textContent=p?'Modifier le projet':'Nouveau projet';renderMedia();}
+function edit(p){editing=p?.id??null;for(const k of Object.keys(fields))form.elements.namedItem(k).value=p?.[k]??'';form.elements.visible.checked=p?.visible??false;form.elements.app.value=projectApps.has(p?.app)?p.app:'';media=(p?.media??[]).map(m=>({...m}));dirty=false;q('#editorLabel').textContent=p?'Modifier le projet':'Nouveau projet';renderMedia();}
 function mayLeave(){return !dirty||confirm('Quitter la fiche sans enregistrer tes changements ?');}
 function renderList(){
  list.replaceChildren();
@@ -204,7 +215,7 @@ q('#media').onchange=e=>{const files=Array.from(e.target.files);e.target.value='
  media.push(...added);dirty=true;renderMedia();note(added.length+' média(s) ajouté(s). Enregistre la fiche pour les conserver.');
 });};
 form.onsubmit=e=>{e.preventDefault();run(async()=>{
- const p={id:editing||('p-'+Date.now().toString(36)+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2)),x=>x.toString(36)).join('-')),visible:form.elements.visible.checked,media:media.map(m=>({...m}))};
+ const p={id:editing||('p-'+Date.now().toString(36)+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2)),x=>x.toString(36)).join('-')),visible:form.elements.visible.checked,app:form.elements.app.value,media:media.map(m=>({...m}))};
  for(const k of Object.keys(fields))p[k]=form.elements.namedItem(k).value.trim();
  if(!p.title)throw Error('Donne un titre à ton projet.');p.link=url(p.link);
  const next=editing?items.map(v=>v.id===editing?p:v):[...items,p];

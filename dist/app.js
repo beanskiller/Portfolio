@@ -3,7 +3,27 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   const state = { photoshop: false, layer: true, wifi: true, network: 'BAC-PRO-CVPM', panel: null, opener: null, lastApp: 'photoshop' };
-  const names = { photoshop:'Photoshop', indesign:'InDesign', illustrator:'Illustrator', premiere:'Premiere Pro', aftereffects:'After Effects', touchdesigner:'TouchDesigner' };
+  // La saisie de l’auteur passe avant le classement des anciennes fiches.
+  const appAliases = {
+    photoshop: /\b(?:adobe photoshop|photoshop|ps)\b/, indesign: /\b(?:in design|indesign|id)\b/,
+    illustrator: /\b(?:illustrator)\b/, premiere: /\b(?:premiere(?: pro)?|pr)\b/,
+    aftereffects: /\b(?:after effects?|aftereffects?|ae)\b/, touchdesigner: /\b(?:touch ?designer|toutch ?designer|td)\b/,
+    blender: /\bblender\b/, figma: /\bfigma\b/
+  };
+  const names = { photoshop:'Photoshop', indesign:'InDesign', illustrator:'Illustrator', premiere:'Premiere Pro', aftereffects:'After Effects', touchdesigner:'TouchDesigner', blender:'Blender', figma:'Figma', other:'Autres logiciels' };
+  const desktopApps = new Set(['photoshop','indesign','illustrator','premiere','aftereffects','touchdesigner']);
+  const hasApp = key => Object.hasOwn(names,key);
+  const iconPath = key => desktopApps.has(key) ? `assets/${key}.${key==='touchdesigner'?'png':'svg'}` : '';
+  const normalizeApps = text => String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function projectApp(p) {
+    if (typeof p.app==='string' && hasApp(p.app)) return p.app;
+    for(const text of [p.tools,p.category,p.title]) {
+      const match = Object.keys(appAliases).find(key=>appAliases[key].test(normalizeApps(text)));
+      if(match)return match;
+    }
+    // Datamosh est le projet TouchDesigner déjà enregistré sur ce portfolio.
+    return normalizeApps(p.title).trim()==='datamosh'?'touchdesigner':'other';
+  }
   const announce = (text) => { $('#announcer').textContent = text; };
   const clock = () => {
     const now = new Date();
@@ -29,7 +49,7 @@
     const rect = button.getBoundingClientRect();
     panel.style.left = `${Math.max(8,Math.min(rect.left,innerWidth-288))}px`;
     if (name === 'works') {
-      panel.innerHTML = `<h2>Travaux</h2><button class="menu-item" data-action="projects">Tous les projets</button>${Object.keys(names).map(key=>`<button class="menu-item" data-app="${key}"><img alt="" src="assets/${key}.${key==='touchdesigner'?'png':'svg'}"><span>${names[key]}</span></button>`).join('')}`;
+      panel.innerHTML = `<h2>Travaux</h2><button class="menu-item" data-action="projects">Tous les projets</button>${appKeys.map(menuApp).join('')}`;
     } else if (name === 'about') {
       panel.innerHTML = '<h2>Gabriel Coutisson</h2><p>Bienvenue sur mon bureau créatif.</p><p>Graphisme, image et création numérique.</p>';
     } else if (name === 'contact') {
@@ -46,94 +66,146 @@
   function renderSearch() {
     const input = $('#app-search'); if (!input) return;
     const query = input.value.trim().toLocaleLowerCase('fr');
-    const matches = Object.keys(names).filter(k=>names[k].toLocaleLowerCase('fr').includes(query));
-    $('.search-results').innerHTML = matches.length ? matches.map(k=>`<button class="menu-item" data-app="${k}"><img src="assets/${k}.${k==='touchdesigner'?'png':'svg'}" alt=""><span>${names[k]}</span></button>`).join('') : '<p>Aucune application trouvée.</p>';
+    const matches = appKeys.filter(k=>normalizeApps(names[k]).includes(normalizeApps(query)));
+    $('.search-results').innerHTML = matches.length ? matches.map(menuApp).join('') : '<p>Aucune application trouvée.</p>';
   }
   const projectsWindow = $('#projects-window');
-  const projectsFilter = $('#project-filter');
-  const projects = Array.isArray(globalThis.PORTFOLIO_PROJECTS) ? globalThis.PORTFOLIO_PROJECTS.filter(p => p && typeof p.title === 'string') : [];
-  const categories = [...new Set(projects.map(p => p.category).filter(c => typeof c === 'string' && c))];
+  const projects = Array.isArray(globalThis.PORTFOLIO_PROJECTS)
+    ? globalThis.PORTFOLIO_PROJECTS.filter(p => p && typeof p.title === 'string') : [];
+  const entries = projects.map((project,index)=>({project,index,app:projectApp(project)}));
+  const appKeys = Object.keys(names).filter(key=>desktopApps.has(key)||entries.some(e=>e.app===key));
+  let folder = 'all';
+  let selected = -1;
   const element = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
     if (cls) node.className = cls;
     return node;
   };
-  function renderProjects() {
-    const grid = $('#projects-list');
-    const filter = projectsFilter.selectedIndex;
-    const visible = filter > 0 ? projects.filter(p => p.category === categories[filter - 1]) : projects;
-    grid.replaceChildren();
-    if (!visible.length) {
-      grid.append(element('p', 'Aucun projet à afficher pour le moment.', 'projects-empty'));
+  const menuApp = key => {
+    const icon = iconPath(key);
+    return `<button class="menu-item" data-app="${key}">${icon?`<img alt="" src="${icon}">`:''}<span>${names[key]}</span></button>`;
+  };
+  function icon(key) {
+    const src = iconPath(key);
+    if (!src) return element('span','',key==='all'?'folder-icon':'file-icon');
+    const img=element('img','','explorer-app-icon');img.src=src;img.alt='';return img;
+  }
+  function button(text, cls, click) {
+    const b=element('button',text,cls);b.type='button';b.addEventListener('click',click);return b;
+  }
+  function renderFolders() {
+    const nav=$('#project-folders');
+    nav.replaceChildren();
+    for(const key of ['all', ...appKeys]) {
+      const b=button('', 'folder-button',()=>{
+        navigateFolder(key);
+        nav.querySelector('[aria-current="true"]')?.focus();
+      });
+      b.append(icon(key),element('span',key==='all'?'Tous les projets':names[key]));
+      if(folder===key)b.setAttribute('aria-current','true');
+      nav.append(b);
+    }
+  }
+  function renderPreview(entry) {
+    const pane=$('#project-preview');
+    pane.replaceChildren();
+    if(!entry) {
+      pane.append(element('p','Aucun projet dans ce dossier.','explorer-empty'));
       return;
     }
-    for (const p of visible) {
-      const card = element('article', '', 'project-card');
-      const heading = element('h3', p.title);
-      heading.tabIndex = -1;
-      const meta = [p.category, p.year].filter(Boolean).join(' · ');
-      if (meta) card.append(element('p', meta, 'project-meta'));
-      card.append(heading);
-      if (p.description) card.append(element('p', p.description, 'project-description'));
-      const details = element('dl');
-      for (const [label, value] of [['Rôle',p.role],['Outils',p.tools]]) {
-        if (!value) continue;
-        const row = element('div');
-        row.append(element('dt',label),element('dd',value));
-        details.append(row);
+    const p=entry.project;
+    const visuals=element('div','','project-visuals');
+    for (const m of Array.isArray(p.media) ? p.media : []) {
+      if (!m || typeof m.data !== 'string' || typeof m.type !== 'string' ||
+          !/^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/.test(m.type) ||
+          !m.data.startsWith('data:' + m.type + ';base64,')) continue;
+      const video=m.type.startsWith('video/');
+      const visual=element(video?'video':'img');
+      if(video){
+        visual.controls=true; visual.playsInline=true; visual.preload='metadata';
+        visual.setAttribute('aria-label',m.alt||m.name||p.title);
+      }else{
+        visual.alt=m.alt||p.title; visual.loading='lazy'; visual.decoding='async';
       }
-      if (details.children.length) card.append(details);
-      const visuals = element('div', '', 'project-visuals');
-      for (const m of Array.isArray(p.media) ? p.media : []) {
-        if (!m || typeof m.data !== 'string' || typeof m.type !== 'string' ||
-            !/^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/.test(m.type) ||
-            !m.data.startsWith('data:' + m.type + ';base64,')) continue;
-        const video = m.type.startsWith('video/');
-        const visual = element(video ? 'video' : 'img');
-        if (video) {
-          visual.controls = true; visual.playsInline = true; visual.preload = 'none';
-          visual.setAttribute('aria-label', m.alt || m.name || p.title);
-        } else {
-          visual.alt = m.alt || ''; visual.loading = 'lazy'; visual.decoding = 'async';
-        }
-        visual.src = m.data;
-        visuals.append(visual);
-      }
-      if (visuals.children.length) card.append(visuals);
-      try {
-        const link = new URL(p.link);
-        if (['http:', 'https:'].includes(link.protocol) && !link.username && !link.password) {
-          const a = element('a', 'Voir le projet ou la vidéo', 'project-link');
-          a.href = link.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; card.append(a);
-        }
-      } catch {}
-      grid.append(card);
+      visual.src=m.data;
+      visuals.append(visual);
     }
+    pane.append(element('h3',p.title,'preview-title'));
+    if(visuals.children.length)pane.append(visuals);
+    const details=element('dl','','preview-details');
+    for(const [label,value] of [['Application',names[entry.app]],['Catégorie',p.category],['Année',p.year],['Rôle',p.role],['Outils',p.tools]]){
+      if(!value)continue;
+      const row=element('div');row.append(element('dt',label),element('dd',value));details.append(row);
+    }
+    pane.append(details);
+    if(p.description)pane.append(element('p',p.description,'project-description'));
+    try{
+      const link=new URL(p.link);
+      if(['http:','https:'].includes(link.protocol)&&!link.username&&!link.password){
+        const a=element('a','Voir le lien du projet','project-link');
+        a.href=link.href;a.target='_blank';a.rel='noopener noreferrer';pane.append(a);
+      }
+    }catch{}
+    pane.scrollTop=0;
   }
-  function openProjects(opener) {
-    state.projectsOpener = opener?.closest('.popover') ? $('.nav-left [data-action="works"]') : opener;
+  function renderFiles() {
+    const list=$('#projects-list');
+    const visible=folder==='all'?entries:entries.filter(e=>e.app===folder);
+    if(!visible.some(e=>e.index===selected))selected=visible[0]?.index??-1;
+    list.replaceChildren();
+    for(const entry of visible){
+      const b=button('', 'explorer-file',()=>{
+        selected=entry.index;
+        for(const row of list.children)row.setAttribute('aria-pressed',String(row===b));
+        renderPreview(entry);
+        $('#projects-status').textContent=visible.length+(visible.length===1?' projet':' projets')+' · '+entry.project.title;
+      });
+      const caption=element('span',entry.project.title,'file-name');
+      b.append(icon(entry.app),caption,element('span',entry.project.year||'','file-year'));
+      b.setAttribute('aria-pressed',String(entry.index===selected));
+      list.append(b);
+    }
+    const current=visible.find(e=>e.index===selected);
+    renderPreview(current);
+    $('#projects-status').textContent=visible.length+(visible.length===1?' projet':' projets')+(current?' · '+current.project.title:'');
+  }
+  function navigateFolder(key) {
+    folder=key;
+    selected=-1;
+    projectsWindow.classList.toggle('projects-xp',key==='touchdesigner');
+    $('#projects-title').textContent=key==='all'?'Travaux':names[key]+' — Travaux';
+    $('#project-location').textContent=key==='all'?'Bureau / Travaux':'Bureau / Travaux / '+names[key];
+    $('#view-photoshop').hidden=key!=='photoshop';
+    renderFolders();
+    renderFiles();
+    $('#projects-list').scrollTop=0;
+  }
+  function openProjects(opener,key='all') {
+    state.projectsOpener=opener?.closest('.popover')?$('.nav-left [data-action="works"]'):opener;
     closePanels();
-    const psWasOpen = !$('#photoshop-window').hidden;
-    $('#photoshop-window').hidden = true;
-    if (psWasOpen && state.photoshop) $('#restore-photoshop').hidden = false;
-    $('#empty-window').hidden = true;
-    projectsFilter.replaceChildren(new Option('Toutes'), ...categories.map(c=>new Option(c)));
-    $('#project-filter-label').hidden = categories.length < 2;
-    projectsWindow.hidden = false;
-    renderProjects();
-    $('.projects-content').scrollTop = 0;
-    projectsWindow.focus(); announce('Galerie de projets ouverte');
+    const psWasOpen=!$('#photoshop-window').hidden;
+    $('#photoshop-window').hidden=true;
+    if(psWasOpen&&state.photoshop)$('#restore-photoshop').hidden=false;
+    $('#empty-window').hidden=true;
+    projectsWindow.hidden=false;
+    navigateFolder(key);
+    projectsWindow.focus();announce($('#projects-title').textContent);
   }
-  function hideProjects(restoreFocus = false) {
-    if (projectsWindow.hidden) return;
-    projectsWindow.hidden = true;
+  function hideProjects(restoreFocus=false) {
+    if(projectsWindow.hidden)return;
+    projectsWindow.hidden=true;
     $$('#projects-window video').forEach(v=>v.pause());
-    if (restoreFocus) state.projectsOpener?.focus();
+    if(restoreFocus)state.projectsOpener?.focus();
   }
-  projectsFilter.addEventListener('change',renderProjects);
   $('#close-projects').addEventListener('click',()=>hideProjects(true));
-  function openApp(app, opener) {
+  $('#view-photoshop').addEventListener('click',()=>openApp('photoshop',$('.app-photoshop'),true));
+  function openApp(app, opener, originalView=false) {
+    if(!hasApp(app))return;
+    if(!originalView&&opener?.id!=='restore-photoshop'&&entries.some(e=>e.app===app)){
+      openProjects(opener,app);return;
+    }
+    if(!desktopApps.has(app)){openProjects(opener,app);return;}
     hideProjects();
     closePanels(); state.lastApp = app;
     if (app === 'photoshop') {

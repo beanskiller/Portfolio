@@ -19,3 +19,7 @@ La publication distante n'a pas abouti : la transmission par l'entrée standard 
 ## Atelier de projets
 
 Vérifié dans Chrome : création d’une fiche, enregistrement après actualisation, import d’une image et texte alternatif, export du fichier du site, sauvegarde JSON, exclusion d’un brouillon de l’export public. Le site affiche le fichier exporté dans Travaux → Tous les projets ; son filtre par catégorie fonctionne. La fenêtre Photoshop et le bouton de visibilité du calque fonctionnent toujours. Le dépôt ne contient pas les données de test.
+
+## Explorateur et classement des travaux
+
+Vérifié dans Chrome : menu Travaux, sélection d’un dossier, aperçu, ouverture directe d’un projet depuis TouchDesigner et Photoshop, priorité au dossier choisi sur les outils saisis, et accès au plan de travail initial de Photoshop. Le choix du logiciel est présent dans un export créé par l’atelier ; la validation du serveur conserve ce choix et accepte les anciennes fiches. Les données de test restent hors du dépôt.
