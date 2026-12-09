@@ -23,9 +23,13 @@ label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox
 <button type="button" id="backup">Sauvegarder en JSON</button>
 <button type="button" id="importButton">Importer un JSON</button>
 <input type="file" id="import" accept=".json,application/json" hidden>
-<button type="button" id="export">Exporter pour le site</button>
+<button type="button" id="linkSite">Relier le dossier du site</button>
+<button type="button" id="syncSite" hidden>Synchroniser maintenant</button>
+<button type="button" id="unlinkSite" hidden>Délier le dossier</button>
+<button type="button" id="export">Télécharger l’export</button>
 </div>
-<p class="small">Les fiches sont enregistrées dans ce navigateur. Garde une sauvegarde JSON pour changer d’ordinateur ou restaurer tes projets. L’export télécharge projects-data.js. Remplace ce fichier dans le dossier dist du site pour actualiser la galerie.</p>
+<p class="small">Les fiches sont enregistrées dans ce navigateur. Garde une sauvegarde JSON pour changer d’ordinateur ou restaurer tes projets. Relie le dossier dist pour actualiser la galerie locale après chaque modification enregistrée. Rien n’est envoyé à GitHub automatiquement.</p>
+<p id="site-status" class="small" role="status">Aucun dossier relié.</p>
 <p id="status" role="status" aria-live="polite"></p>
 <div class="layout">
 <section class="window" aria-labelledby="listLabel"><div class="bar"><span id="listLabel">Mes projets</span><span class="marks" aria-hidden="true">▪ ▪</span></div><div class="pad" id="list"></div></section>
@@ -55,7 +59,8 @@ const allowed=new Set(['image/png','image/jpeg','image/webp','image/gif','image/
 const MiB=1024*1024, maxVideo=50*MiB, maxImage=12*MiB, maxAll=65*MiB;
 const mediaLimit=type=>type.startsWith('video/')?maxVideo:maxImage;
 const format='atelier-portfolio', version=1;
-let items=[], editing=null, media=[], dirty=false, busy=false, db;
+let items=[], editing=null, media=[], dirty=false, busy=false, db, linkedSite=null;
+const writeMode={mode:"readwrite"};
 function note(s,error=false){status.textContent=s;status.dataset.error=error;}
 function url(s){if(!s)return '';try{const u=new URL(s);if(['https:','http:'].includes(u.protocol)&&!u.username&&!u.password)return u.href;}catch{}throw Error('Indique un lien qui commence par https:// ou http://.');}
 function mediaBytes(m){const b=m.data.slice(m.data.indexOf(',')+1);return b.length*3/4-(b.endsWith('==')?2:b.endsWith('=')?1:0);}
@@ -77,8 +82,62 @@ function checked(data){
 }
 function snapshot(projects=items){return {format,version,projects};}
 function database(){return new Promise((ok,no)=>{const r=indexedDB.open('gabriel-atelier-portfolio-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('documents');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no(Error('Stockage bloqué.'));});}
-function read(){return new Promise((ok,no)=>{const r=db.transaction('documents').objectStore('documents').get('projects');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
-async function setItems(next){if(db){await new Promise((ok,no)=>{const tx=db.transaction('documents','readwrite');tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Écriture annulée.'));tx.objectStore('documents').put(snapshot(next),'projects');});}items=next;renderList();}
+function read(key='projects'){return new Promise((ok,no)=>{const r=db.transaction('documents').objectStore('documents').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+function persist(key,value){return new Promise((ok,no)=>{const tx=db.transaction('documents','readwrite');tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Écriture annulée.'));const store=tx.objectStore('documents');if(value===null)store.delete(key);else store.put(value,key);});}
+async function setItems(next){if(db)await persist('projects',snapshot(next));items=next;renderList();return await syncLinkedSite();}
+function siteStatus(message=''){
+ const supported=typeof window.showDirectoryPicker==='function';
+ q('#linkSite').hidden=!supported;
+ q('#linkSite').textContent=linkedSite?'Relier / réautoriser le dossier':'Relier le dossier du site';
+ q('#syncSite').hidden=!supported||!linkedSite;
+ q('#unlinkSite').hidden=!linkedSite;
+ q('#site-status').textContent=message||(!supported?'Synchronisation directe indisponible ici. Essaie Chrome ou Edge sur ordinateur, ou utilise le téléchargement.':linkedSite?'Dossier relié : dist. La galerie est synchronisée après chaque modification enregistrée.':'Aucun dossier relié. Choisis le dossier dist de la version mise à jour du site.');
+}
+function stamp(f){return f.size+':'+f.lastModified;}
+function exportCode(){return 'globalThis.PORTFOLIO_PROJECTS = '+JSON.stringify(items.filter(p=>p.visible).map(({visible,...p})=>p)).replace(/</g,'\\u003c')+';\n';}
+async function siteFiles(handle){
+ if(handle.name!=='dist')throw Error('Choisis le dossier dist de ton portfolio.');
+ const index=await handle.getFileHandle('index.html');
+ if(!/id=["']projects-window["']/.test(await (await index.getFile()).text()))throw Error('Ce dossier contient une ancienne version du site. Récupère d’abord la version avec la galerie.');
+ return handle.getFileHandle('projects-data.js');
+}
+async function syncLinkedSite(){
+ if(!linkedSite)return '';
+ try{
+  if(await linkedSite.handle.queryPermission(writeMode)!=='granted')throw Error('Clique sur « Relier / réautoriser le dossier ».');
+  const target=await siteFiles(linkedSite.handle), current=await target.getFile();
+  if(stamp(current)!==linkedSite.lastStamp)throw Error('Le fichier du site a changé depuis la dernière synchronisation. Vérifie-le, puis relie de nouveau le dossier.');
+  const code=exportCode();
+  if(!linkedSite.managed){
+   const old=await current.text();
+   if(old.trim()!==code.trim()&&!/^\s*(?:\/\/[^\n]*\n\s*)?globalThis\.PORTFOLIO_PROJECTS\s*=\s*\[\s*\]\s*;?\s*$/.test(old)
+      &&!confirm('Le site contient déjà des projets. Les remplacer par les projets cochés dans cet atelier ?'))return ' Synchronisation annulée.';
+  }
+  const stream=await target.createWritable();
+  try{await stream.write(code);await stream.close();}catch(e){try{await stream.abort();}catch{}throw e;}
+  linkedSite.lastStamp=stamp(await target.getFile());linkedSite.managed=true;
+  if(db){try{await persist('linkedSite',linkedSite);}catch{siteStatus('Fichier mis à jour. Le dossier devra être relié à nouveau à la prochaine ouverture.');return ' Galerie locale mise à jour.';}}
+  siteStatus('Galerie locale à jour. Actualise le site pour voir les changements.');return ' Galerie locale mise à jour.';
+ }catch(e){siteStatus('Pas de synchronisation : '+(e.message||'dossier inaccessible.')+' Tu peux toujours télécharger l’export.');return ' Galerie non synchronisée.';}
+}
+q('#linkSite').onclick=()=>run(async()=>{
+ if(dirty)throw Error('Enregistre ou annule la fiche en cours avant de relier le dossier.');
+ try{
+  const handle=await window.showDirectoryPicker({id:'gabriel-portfolio-dist',mode:'readwrite'});
+  const target=await siteFiles(handle);
+  linkedSite={handle,lastStamp:stamp(await target.getFile()),managed:false};
+  if(db){try{await persist('linkedSite',linkedSite);}catch{siteStatus('Dossier relié pour cette session seulement.');return;}}
+  siteStatus('Dossier relié. Clique sur « Synchroniser maintenant » pour envoyer les fiches déjà enregistrées.');
+ }catch(e){if(e.name!=='AbortError')siteStatus('Dossier non relié : '+(e.name==='NotFoundError'?'il manque le fichier projects-data.js de la version mise à jour.':e.message||'dossier inaccessible.'));}
+});
+q('#syncSite').onclick=()=>run(async()=>{
+ if(dirty)throw Error('Enregistre la fiche en cours avant de synchroniser.');
+ const outcome=await syncLinkedSite();if(outcome)note(outcome.trim());
+});
+q('#unlinkSite').onclick=()=>run(async()=>{
+ if(db)await persist('linkedSite',null);
+ linkedSite=null;siteStatus();note('Dossier délié. Aucun fichier du site n’a été modifié.');
+});
 function btn(s,fn){const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=fn;return b;}
 function edit(p){editing=p?.id??null;for(const k of Object.keys(fields))form.elements.namedItem(k).value=p?.[k]??'';form.elements.visible.checked=p?.visible??false;media=(p?.media??[]).map(m=>({...m}));dirty=false;q('#editorLabel').textContent=p?'Modifier le projet':'Nouveau projet';renderMedia();}
 function mayLeave(){return !dirty||confirm('Quitter la fiche sans enregistrer tes changements ?');}
@@ -89,7 +148,7 @@ function renderList(){
   const box=document.createElement('article');box.className='project';const h=document.createElement('h3'),badge=document.createElement('span');h.textContent=p.title;badge.className='badge';badge.textContent=p.visible?'Dans la galerie':'Brouillon';h.append(badge);
   const a=document.createElement('div');a.className='row';
   const up=btn('Monter',()=>move(i,-1)),down=btn('Descendre',()=>move(i,1));up.disabled=i===0;down.disabled=i===items.length-1;
-  a.append(btn('Modifier',()=>{if(!busy&&mayLeave()){edit(p);form.elements.title.focus();}}),up,down,btn('Supprimer',()=>run(async()=>{if(editing===p.id&&!mayLeave())return;if(!confirm('Supprimer « '+p.title+' » ?'))return;await setItems(items.filter(v=>v.id!==p.id));if(editing===p.id)edit(null);note('Projet supprimé.');})));
+  a.append(btn('Modifier',()=>{if(!busy&&mayLeave()){edit(p);form.elements.title.focus();}}),up,down,btn('Supprimer',()=>run(async()=>{if(editing===p.id&&!mayLeave())return;if(!confirm('Supprimer « '+p.title+' » ?'))return;const sync=await setItems(items.filter(v=>v.id!==p.id));if(editing===p.id)edit(null);note('Projet supprimé.'+sync);})));
   box.append(h,a);list.append(box);
  }
 }
@@ -106,7 +165,7 @@ function renderMedia(){
  });
 }
 async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){note(e.name==='QuotaExceededError'?'Le navigateur manque d’espace. Réduis le poids des médias ou conserve une sauvegarde JSON.':e.message||'Cette action n’a pas abouti.',true);}finally{busy=false;}}
-function move(i,delta){return run(async()=>{const j=i+delta;if(j<0||j>=items.length)return;const next=[...items];[next[i],next[j]]=[next[j],next[i]];await setItems(next);note('Ordre mis à jour.');});}
+function move(i,delta){return run(async()=>{const j=i+delta;if(j<0||j>=items.length)return;const next=[...items];[next[i],next[j]]=[next[j],next[i]];const sync=await setItems(next);note('Ordre mis à jour.'+sync);});}
 function loadFile(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(Error('Impossible de lire le fichier.'));r.readAsDataURL(f);});}
 function download(name,content,type){const href=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);}
 form.addEventListener('input',()=>{dirty=true;});
@@ -128,7 +187,7 @@ form.onsubmit=e=>{e.preventDefault();run(async()=>{
  if(!p.title)throw Error('Donne un titre à ton projet.');p.link=url(p.link);
  const next=editing?items.map(v=>v.id===editing?p:v):[...items,p];
  if(next.length>250)throw Error('Limite : 250 projets.');
- await setItems(next);edit(p);note(db?'Projet enregistré dans ce navigateur.':'Projet gardé pour cette session seulement. Télécharge une sauvegarde JSON.');
+ const sync=await setItems(next);edit(p);note((db?'Projet enregistré dans ce navigateur.':'Projet gardé pour cette session seulement. Télécharge une sauvegarde JSON.')+sync);
 });};
 q('#backup').onclick=()=>run(async()=>{if(!items.length)throw Error('Enregistre au moins un projet avant de sauvegarder.');if(dirty)throw Error('Enregistre la fiche en cours avant de télécharger la sauvegarde.');download('portfolio-sauvegarde.json',JSON.stringify(snapshot()),'application/json');note('Sauvegarde JSON téléchargée, brouillons inclus.');});
 q('#importButton').onclick=()=>{if(!busy&&mayLeave())q('#import').click();};
@@ -137,10 +196,10 @@ q('#import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)retu
  let doc;try{doc=JSON.parse(await f.text());}catch{throw Error('Ce fichier n’est pas un JSON lisible.');}
  const next=checked(doc);
  if(items.length&&!confirm('Remplacer les '+items.length+' projet(s) actuels par cette sauvegarde ?'))return;
- await setItems(next);edit(null);note(next.length+' projet(s) restauré(s).'+(db?'':' Télécharge une sauvegarde avant de fermer.'));
+ const sync=await setItems(next);edit(null);note(next.length+' projet(s) restauré(s).'+(db?'':' Télécharge une sauvegarde avant de fermer.')+sync);
 });};
-q('#export').onclick=()=>run(async()=>{if(dirty)throw Error('Enregistre la fiche en cours avant d’exporter.');const chosen=items.filter(p=>p.visible);if(!chosen.length&&!confirm('Exporter une galerie vide ? Les projets ne seront plus affichés après le remplacement du fichier.'))return;const publicData=chosen.map(({visible,...p})=>p);const code='globalThis.PORTFOLIO_PROJECTS = '+JSON.stringify(publicData).replace(/</g,'\\u003c')+';\n';download('projects-data.js',code,'text/javascript;charset=utf-8');note('Fichier projects-data.js téléchargé. Remplace-le dans dist. '+(new Blob([code]).size>25*MiB?'Utilise GitHub Desktop ou Git pour l’envoyer. ':'')+'Aucun brouillon n’est inclus.');});
+q('#export').onclick=()=>run(async()=>{if(dirty)throw Error('Enregistre la fiche en cours avant d’exporter.');const chosen=items.filter(p=>p.visible);if(!chosen.length&&!confirm('Exporter une galerie vide ? Les projets ne seront plus affichés après le remplacement du fichier.'))return;const code=exportCode();download('projects-data.js',code,'text/javascript;charset=utf-8');note('Fichier projects-data.js téléchargé. Remplace-le dans dist. '+(new Blob([code]).size>25*MiB?'Utilise GitHub Desktop ou Git pour l’envoyer. ':'')+'Aucun brouillon n’est inclus.');});
 window.addEventListener('beforeunload',e=>{if(dirty||(!db&&items.length)){e.preventDefault();e.returnValue='';}});
-(async()=>{busy=true;try{db=await database();const loaded=await read();if(loaded)items=checked(loaded);}catch{db=null;note('Stockage local indisponible. Télécharge une sauvegarde JSON avant de fermer.',true);}finally{busy=false;renderList();}})();
+(async()=>{busy=true;try{db=await database();const loaded=await read();if(loaded)items=checked(loaded);try{linkedSite=await read('linkedSite')||null;}catch{linkedSite=null;}}catch{db=null;note('Stockage local indisponible. Télécharge une sauvegarde JSON avant de fermer.',true);}finally{busy=false;renderList();siteStatus();}})();
 </script>
 </body></html>
