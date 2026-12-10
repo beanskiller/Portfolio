@@ -186,6 +186,7 @@
     if(visuals.children.length)pane.append(visuals);
     renderDetails(pane,entry);
     pane.scrollTop=0;
+    if(compact.matches) $('.explorer-body').scrollTop=0;
   }
   function renderFiles() {
     const list=$('#projects-list');
@@ -271,6 +272,7 @@
     else{macWindows.hideNow(projectsWindow);finish();}
   }
   const workspace = $('#workspace-window');
+  const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)');
   const workspaceProfiles = {
     photoshop: {stage:'Plan de travail',list:'Documents',mode:'canvas'},
     illustrator: {stage:'Plan de travail',list:'Planches',mode:'canvas'},
@@ -325,8 +327,9 @@
     if(i<0||i>=activeProjects.length)return;
     activeProject=i;activeMedium=0;trueSize=false;
     renderWorkspaceProject();
+    if(compact.matches) $('.workspace-body').scrollTop=0;
     if(fromList)$('#workspace-projects').querySelector('[aria-pressed="true"]')?.focus();
-    else $('#workspace-projects').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+    else $('#workspace-projects').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function renderWorkspaceProject() {
     const entry=activeProjects[activeProject];
@@ -389,6 +392,7 @@
     });
     if(!list.children.length)list.append(element('p','Aucun projet pour le moment.','workspace-info-empty'));
     renderWorkspaceProject();
+    if(compact.matches) $('.workspace-body').scrollTop=0;
     macWindows.show(workspace,opener?.closest('.popover')?locationButton(app):opener,saved?.frame);
     list.scrollTop=0;list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
     const video=$('#workspace-stage video');

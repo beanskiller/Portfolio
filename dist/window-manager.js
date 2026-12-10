@@ -2,6 +2,7 @@
   'use strict';
   const desktop = document.querySelector('#desktop');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const compact = window.matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)');
   const states = new WeakMap(), animations = new WeakMap();
   const geometry = win => states.get(win) || {x:0,y:0,max:false};
   const real = el => el && el.isConnected && !el.closest('[hidden]');
@@ -37,7 +38,7 @@
     max.title=next.max?'Restaurer la taille':'Agrandir';
   }
   function clamp(win){
-    const state=geometry(win);if(win.hidden||state.max)return;
+    const state=geometry(win);if(compact.matches||win.hidden||state.max)return;
     const rect=win.getBoundingClientRect(),bounds=desktop.getBoundingClientRect();
     const baseLeft=rect.left-state.x,baseTop=rect.top-state.y;
     const minX=bounds.left+8-baseLeft,maxX=Math.max(minX,bounds.right-8-baseLeft-rect.width);
@@ -71,7 +72,7 @@
     }
   }
   function zoom(win){
-    if(win.hidden||win.classList.contains('window-leaving'))return;
+    if(compact.matches||win.hidden||win.classList.contains('window-leaving'))return;
     stop(win);
     const before=win.getBoundingClientRect(),prev=geometry(win);
     set(win,{...prev,max:!prev.max});clamp(win);
@@ -88,7 +89,7 @@
     let grab=null;
     bar.addEventListener('dblclick',e=>{if(!e.target.closest('button'))zoom(win);});
     bar.addEventListener('pointerdown',e=>{
-      if(!e.isPrimary||e.button!==0||e.target.closest('button')||geometry(win).max||innerWidth<660||win.classList.contains('window-leaving'))return;
+      if(!e.isPrimary||e.button!==0||e.target.closest('button')||geometry(win).max||compact.matches||win.classList.contains('window-leaving'))return;
       stop(win);const now=geometry(win);
       grab={id:e.pointerId,x:e.clientX,y:e.clientY,bx:now.x,by:now.y};
       bar.setPointerCapture?.(e.pointerId);
