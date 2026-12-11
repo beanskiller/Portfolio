@@ -1,0 +1,126 @@
+/* Reference: Apple Design Resources → macOS 27 UI Kit.
+   Original web styles; no Apple UI kit assets or fonts are embedded. */
+:root {
+  --mac-text: #f5f4f6;
+  --mac-muted: #bcbac2;
+  --mac-divider: #ffffff19;
+  --mac-chrome: #25252a;
+  --mac-surface: #202025;
+  --mac-sidebar: #29292f;
+  --mac-select: #245c98;
+  --mac-header: 52px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+.menubar {
+  background: #100e15c9;
+  box-shadow: inset 0 -1px #ffffff12;
+  backdrop-filter: blur(26px) saturate(1.35);
+  -webkit-backdrop-filter: blur(26px) saturate(1.35);
+}
+.menubar button { border-radius: 6px; }
+.app-window:is(.workspace-window, .projects-window) {
+  color: var(--mac-text);
+  background: var(--mac-surface);
+  border-color: #ffffff39;
+  box-shadow: 0 24px 64px #000b, 0 0 0 1px #0007, inset 0 1px #ffffff18;
+}
+.app-window .window-titlebar {
+  background: var(--mac-chrome);
+  color: var(--mac-text);
+  box-shadow: inset 0 1px #ffffff16;
+}
+.app-window .window-name { color: inherit; opacity: 1; font-weight: 650; }
+.workspace-toolbar, .explorer-toolbar,
+.workspace-footer, .explorer-status { background: var(--mac-chrome); border-color: var(--mac-divider); }
+.workspace-toolbar, .explorer-toolbar, .workspace-inspector, .workspace-library,
+.explorer-sidebar, .explorer-list { border-color: var(--mac-divider); }
+.workspace-library, .workspace-inspector, .explorer-sidebar, .explorer-list { background: var(--mac-sidebar); }
+.workspace-window { --ws-edge: var(--mac-divider); --ws-text: var(--mac-text); --ws-secondary: var(--mac-muted); --ws-blue: var(--mac-select); }
+.projects-window { --work-line: var(--mac-divider); --work-pane: var(--mac-sidebar); --work-text: var(--mac-text); --work-muted: var(--mac-muted); --work-select: var(--mac-select); }
+.workspace-monitor-bar, .workspace-panel-title, .explorer-column-title {
+  color: var(--mac-muted); background: transparent; border-color: var(--mac-divider);
+}
+.workspace-toolbar button, .workspace-monitor-bar button, .workspace-footer button {
+  background: #ffffff10; border: 1px solid #ffffff24; border-radius: 8px; padding-inline: 10px;
+}
+.workspace-toolbar button:hover, .workspace-monitor-bar button:hover, .workspace-footer button:hover:not(:disabled) {
+  background: #ffffff1b;
+}
+.desktop-dock {
+  background: linear-gradient(180deg,#766d8477,#3a3349a1);
+  border-color: #ffffff50;
+  box-shadow: 0 8px 26px #0008, inset 0 1px #ffffff50, inset 0 -1px #ffffff12;
+  backdrop-filter: blur(28px) saturate(1.35);
+  -webkit-backdrop-filter: blur(28px) saturate(1.35);
+}
+.popover {
+  background: #34313be8; color: var(--mac-text); border: 1px solid #ffffff38;
+  border-radius: 13px; box-shadow: 0 12px 35px #0009, inset 0 1px #ffffff20;
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+}
+.popover .muted, .popover .secondary, .info-panel p { color: var(--mac-muted); }
+.popover .separator { background: var(--mac-divider); }
+.popover :is(.network,.wifi-settings):hover { background: #ffffff19; }
+.info-panel input { background: #ffffff10; color: var(--mac-text); border-color: #ffffff36; }
+.info-panel input::placeholder { color: var(--mac-muted); }
+.popover .menu-item:hover, .popover .menu-item:focus-visible { background: var(--mac-select); color: #fff; }
+
+/* Compact / tactile keeps the existing stacked layout and its large targets. */
+@media (min-width: 701px) and (pointer: fine), (min-width: 701px) and (pointer: none), (min-width: 701px) and (min-height: 521px) {
+  .app-window:is(.workspace-window, .projects-window) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: var(--mac-header) minmax(0,1fr) 42px;
+    border-radius: 15px;
+    top: max(calc(var(--bar-height) + 4px), 8%);
+  }
+  .app-window.projects-window { grid-template-rows: var(--mac-header) minmax(0,1fr) 28px; }
+  .app-window:is(.workspace-window, .projects-window).window-maximized {
+    top: calc(var(--bar-height) + 3px);
+    border-radius: 12px;
+  }
+  .app-window:is(.workspace-window, .projects-window) > .window-titlebar {
+    grid-area: 1 / 1; height: var(--mac-header);
+    justify-content: flex-start; padding-inline-start: 100px;
+    box-shadow: inset 0 1px #ffffff17, inset 0 -1px var(--mac-divider);
+  }
+  .app-window .window-name {
+    padding: 0; min-width: 0; max-width: 142px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 15px; line-height: 1.2;
+  }
+  .app-window:is(.workspace-window, .projects-window) .traffic-lights { left: 12px; gap: 1px; }
+  .app-window:is(.workspace-window, .projects-window) .traffic {
+    position: relative; width: 23px; height: 28px; place-items: center;
+    background: transparent; box-shadow: none; isolation: isolate;
+  }
+  .app-window .traffic::before {
+    content: ""; position: absolute; z-index: -1;
+    width: 12px; height: 12px; border-radius: 50%; background: var(--mac-light);
+    box-shadow: inset 0 0 0 1px #0003, 0 1px 2px #0004;
+  }
+  .app-window .traffic.close { --mac-light: #ff5f57; }
+  .app-window .traffic.minimize { --mac-light: #febc2e; }
+  .app-window .traffic.maximize { --mac-light: #28c840; }
+  .app-window .traffic span { font-size: 11px; }
+  .workspace-toolbar, .explorer-toolbar {
+    position: relative; grid-area: 1 / 1; align-self: center; justify-self: end; z-index: 1;
+    margin-inline-end: 14px; padding: 0 9px; gap: 8px; min-height: 32px;
+    max-width: calc(100% - 245px); border: 1px solid #ffffff17;
+    border-radius: 9px; background: #ffffff08;
+  }
+  .workspace-toolbar { padding: 0 4px 0 8px; }
+  .workspace-toolbar button { order: 2; min-height: 25px; padding-block: 2px; border-radius: 6px; }
+  .workspace-toolbar h3 { font-size: 13px; }
+  .workspace-toolbar-icon .explorer-app-icon { width: 16px; height: 16px; }
+  .workspace-body, .explorer-body { grid-area: 2 / 1; }
+  .workspace-footer, .explorer-status { grid-area: 3 / 1; }
+  .workspace-library, .explorer-sidebar { box-shadow: inset 1px 0 #ffffff09; }
+  .folder-button, .explorer-file, .workspace-project-button {
+    margin-inline: 5px; width: calc(100% - 10px); border-radius: 6px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .menubar, .popover, .desktop-dock {
+    backdrop-filter: none; -webkit-backdrop-filter: none; background: #26242c;
+  }
+}
