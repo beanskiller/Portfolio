@@ -251,7 +251,7 @@
  width:max(100%,159.778226vh);height:max(100%,62.586751vw);
  transform:translate(-50%,-50%);
 }
-.wallpaper-layers canvas{
+.wallpaper-layers img{
  position:absolute;left:38.485804%;top:31.25%;
  width:22.082019%;height:34.274194%;
 }
