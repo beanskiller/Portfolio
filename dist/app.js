@@ -2,8 +2,28 @@
   'use strict';
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
-  const state = { photoshop: false, layer: true, wifi: true, network: 'BAC-PRO-CVPM', panel: null, opener: null, lastApp: 'photoshop' };
-  const names = { photoshop:'Photoshop', indesign:'InDesign', illustrator:'Illustrator', premiere:'Premiere Pro', aftereffects:'After Effects', touchdesigner:'TouchDesigner' };
+  const state = { wifi: true, network: 'BAC-PRO-CVPM', panel: null, opener: null };
+  // La saisie de l’auteur passe avant le classement des anciennes fiches.
+  const appAliases = {
+    photoshop: /\b(?:adobe photoshop|photoshop|ps)\b/, indesign: /\b(?:in design|indesign|id)\b/,
+    illustrator: /\b(?:illustrator)\b/, premiere: /\b(?:premiere(?: pro)?|pr)\b/,
+    aftereffects: /\b(?:after effects?|aftereffects?|ae)\b/, touchdesigner: /\b(?:touch ?designer|toutch ?designer|td)\b/,
+    blender: /\bblender\b/, figma: /\bfigma\b/
+  };
+  const names = { photoshop:'Photoshop', indesign:'InDesign', illustrator:'Illustrator', premiere:'Premiere Pro', aftereffects:'After Effects', touchdesigner:'TouchDesigner', blender:'Blender', figma:'Figma', other:'Autres logiciels' };
+  const desktopApps = new Set(['photoshop','indesign','illustrator','premiere','aftereffects','touchdesigner']);
+  const hasApp = key => Object.hasOwn(names,key);
+  const iconPath = key => desktopApps.has(key) ? `assets/${key}.${key==='touchdesigner'?'png':'svg'}` : '';
+  const normalizeApps = text => String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function projectApp(p) {
+    if (typeof p.app==='string' && hasApp(p.app)) return p.app;
+    for(const text of [p.tools,p.category,p.title]) {
+      const match = Object.keys(appAliases).find(key=>appAliases[key].test(normalizeApps(text)));
+      if(match)return match;
+    }
+    // Datamosh est le projet TouchDesigner déjà enregistré sur ce portfolio.
+    return normalizeApps(p.title).trim()==='datamosh'?'touchdesigner':'other';
+  }
   const announce = (text) => { $('#announcer').textContent = text; };
   const clock = () => {
     const now = new Date();
@@ -29,7 +49,7 @@
     const rect = button.getBoundingClientRect();
     panel.style.left = `${Math.max(8,Math.min(rect.left,innerWidth-288))}px`;
     if (name === 'works') {
-      panel.innerHTML = `<h2>Travaux</h2>${Object.keys(names).map(key=>`<button class="menu-item" data-app="${key}"><img alt="" src="assets/${key}.${key==='touchdesigner'?'png':'svg'}"><span>${names[key]}</span></button>`).join('')}`;
+      panel.innerHTML = `<h2>Travaux</h2><button class="menu-item" data-action="projects">Tous les projets</button>${appKeys.map(menuApp).join('')}`;
     } else if (name === 'about') {
       panel.innerHTML = '<h2>Gabriel Coutisson</h2><p>Bienvenue sur mon bureau créatif.</p><p>Graphisme, image et création numérique.</p>';
     } else if (name === 'contact') {
@@ -46,40 +66,376 @@
   function renderSearch() {
     const input = $('#app-search'); if (!input) return;
     const query = input.value.trim().toLocaleLowerCase('fr');
-    const matches = Object.keys(names).filter(k=>names[k].toLocaleLowerCase('fr').includes(query));
-    $('.search-results').innerHTML = matches.length ? matches.map(k=>`<button class="menu-item" data-app="${k}"><img src="assets/${k}.${k==='touchdesigner'?'png':'svg'}" alt=""><span>${names[k]}</span></button>`).join('') : '<p>Aucune application trouvée.</p>';
+    const matches = appKeys.filter(k=>normalizeApps(names[k]).includes(normalizeApps(query)));
+    $('.search-results').innerHTML = matches.length ? matches.map(menuApp).join('') : '<p>Aucune application trouvée.</p>';
   }
-  function openApp(app, opener) {
-    closePanels(); state.lastApp = app;
-    if (app === 'photoshop') {
-      if (!state.photoshop) setLayer(true);
-      state.photoshop = true; $('#photoshop-window').hidden = false;
-      $('#restore-photoshop').hidden = true; $('#empty-window').hidden = true;
-      $('#photoshop-window').focus(); announce('Photoshop ouvert');
-    } else {
-      const window = $('#empty-window'); window.classList.toggle('xp',app === 'touchdesigner');
-      $('#empty-window-title').textContent = app === 'touchdesigner' ? 'Window xp' : names[app];
-      $('#empty-app-name').textContent = names[app];
-      $('#empty-app-icon').src = `assets/${app}.${app==='touchdesigner'?'png':'svg'}`;
-      window.setAttribute('aria-label',names[app]);window.hidden = false;window.focus();
-      announce(`${names[app]} : cet espace est encore vide`);
+  const projectsWindow = $('#projects-window');
+  const projects = Array.isArray(globalThis.PORTFOLIO_PROJECTS)
+    ? globalThis.PORTFOLIO_PROJECTS.filter(p => p && typeof p.title === 'string') : [];
+  const entries = projects.map((project,index)=>({project,index,app:projectApp(project)}));
+  const appKeys = Object.keys(names).filter(key=>desktopApps.has(key)||entries.some(e=>e.app===key));
+  let folder = 'all';
+  let selected = -1;
+  const element = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const menuApp = key => {
+    const icon = iconPath(key);
+    return `<button class="menu-item" data-app="${key}">${icon?`<img alt="" src="${icon}">`:''}<span>${names[key]}</span></button>`;
+  };
+  function icon(key) {
+    const src = iconPath(key);
+    if (!src) return element('span','',key==='all'?'folder-icon':'file-icon');
+    const img=element('img','','explorer-app-icon');img.src=src;img.alt='';return img;
+  }
+  function button(text, cls, click) {
+    const b=element('button',text,cls);b.type='button';b.addEventListener('click',click);return b;
+  }
+  function renderFolders() {
+    const nav=$('#project-folders');
+    nav.replaceChildren();
+    for(const key of ['all', ...appKeys]) {
+      const b=button('', 'folder-button',()=>{
+        navigateFolder(key);
+        nav.querySelector('[aria-current="true"]')?.focus();
+      });
+      b.append(icon(key),element('span',key==='all'?'Tous les projets':names[key]));
+      if(folder===key)b.setAttribute('aria-current','true');
+      nav.append(b);
     }
-    if (opener) state.appOpener = opener;
   }
-  function closePhotoshop() {
-    state.photoshop = false; $('#photoshop-window').hidden = true;
-    $('#restore-photoshop').hidden = true; $('#photoshop-window').classList.remove('restored');
-    $('.app-photoshop').focus(); announce('Photoshop fermé');
+  function renderDetails(pane,entry,showApplication=true) {
+    const p=entry.project;
+    const details=element('dl','','preview-details');
+    const fields=[['Application',showApplication?names[entry.app]:''],['Catégorie',p.category],['Année',p.year],['Rôle',p.role],['Outils',p.tools]];
+    for(const [label,value] of fields){
+      if(!value)continue;
+      const row=element('div');row.append(element('dt',label),element('dd',value));details.append(row);
+    }
+    if(details.children.length)pane.append(details);
+    if(p.description)pane.append(element('p',p.description,'project-description'));
+    try{
+      const link=new URL(p.link);
+      if(['http:','https:'].includes(link.protocol)&&!link.username&&!link.password){
+        const a=element('a','Voir le lien du projet','project-link');
+        a.href=link.href;a.target='_blank';a.rel='noopener noreferrer';pane.append(a);
+      }
+    }catch{}
   }
-  function home() {
-    closePanels(); $('#photoshop-window').hidden = true; $('#empty-window').hidden = true;
-    $('#restore-photoshop').hidden = !state.photoshop;
+  function projectMedia(p) {
+    return (Array.isArray(p.media)?p.media:[]).filter(m=>m&&typeof m.data==='string'&&typeof m.type==='string'&&
+      /^(?:image\/(?:png|jpeg|webp|gif|avif)|video\/(?:mp4|webm))$/.test(m.type)&&m.data.startsWith('data:'+m.type+';base64,'));
   }
-  function setLayer(visible) {
-    state.layer = visible; $('#artboard').hidden = !visible;
-    $('#layer-visibility').setAttribute('aria-pressed',String(visible));
-    $('#layer-visibility').setAttribute('aria-label',visible?'Masquer le calque':'Afficher le calque');
-    announce(visible?'Calque affiché':'Calque masqué');
+  const videoSources = new WeakMap();
+  function viewer(m,title,lazy=false) {
+    const video=m.type.startsWith('video/');
+    const visual=element(video?'video':'img');
+    if(!video){
+      visual.alt=m.alt||title;if(lazy)visual.loading='lazy';visual.decoding='async';
+      visual.src=m.data;return visual;
+    }
+    visual.controls=true;visual.playsInline=true;visual.preload='metadata';
+    visual.setAttribute('aria-label',m.alt||m.name||title);
+    const ctrl=new AbortController(), source={ctrl,url:null,fallback:false};
+    videoSources.set(visual,source);
+    // Garder les vidéos importées hors de l’attribut src sous forme de chaîne géante.
+    // Le navigateur décode les octets et le lecteur reçoit une URL Blob.
+    fetch(m.data,{signal:ctrl.signal}).then(response=>response.blob()).then(blob=>{
+      if(ctrl.signal.aborted)return;
+      source.url=URL.createObjectURL(blob);
+      visual.src=source.url;
+    }).catch(()=>{
+      if(!ctrl.signal.aborted){source.fallback=true;visual.src=m.data;}
+    });
+    visual.addEventListener('error',()=>{
+      if(ctrl.signal.aborted)return;
+      if(!source.fallback&&source.url){
+        source.fallback=true;visual.src=m.data;
+        URL.revokeObjectURL(source.url);source.url=null;return;
+      }
+      visual.hidden=true;
+      const notice=element('p','Ce navigateur ne peut pas lire cette vidéo.','workspace-media-error');
+      visual.parentElement?.append(notice);
+    });
+    return visual;
+  }
+  function pauseVideos(where){where.querySelectorAll('video').forEach(v=>v.pause());}
+  function clearMedia(where){
+    where.querySelectorAll('video').forEach(v=>{
+      const source=videoSources.get(v);
+      v.pause();source?.ctrl.abort();
+      v.removeAttribute('src');v.load();
+      if(source?.url)URL.revokeObjectURL(source.url);
+      videoSources.delete(v);
+    });
+    where.replaceChildren();
+  }
+  function renderPreview(entry) {
+    const pane=$('#project-preview');
+    clearMedia(pane);
+    if(!entry) {
+      pane.append(element('p','Aucun projet dans ce dossier.','explorer-empty'));
+      return;
+    }
+    const p=entry.project,visuals=element('div','','project-visuals');
+    pane.append(element('h3',p.title,'preview-title'));
+    for(const m of projectMedia(p))visuals.append(viewer(m,p.title,true));
+    if(visuals.children.length)pane.append(visuals);
+    renderDetails(pane,entry);
+    pane.scrollTop=0;
+    if(compact.matches) $('.explorer-body').scrollTop=0;
+  }
+  function renderFiles() {
+    const list=$('#projects-list');
+    const visible=folder==='all'?entries:entries.filter(e=>e.app===folder);
+    if(!visible.some(e=>e.index===selected))selected=visible[0]?.index??-1;
+    list.replaceChildren();
+    for(const entry of visible){
+      const b=button('', 'explorer-file',()=>{
+        selected=entry.index;
+        for(const row of list.children)row.setAttribute('aria-pressed',String(row===b));
+        renderPreview(entry);
+        $('#projects-status').textContent=visible.length+(visible.length===1?' projet':' projets')+' · '+entry.project.title;
+      });
+      const caption=element('span',entry.project.title,'file-name');
+      b.append(icon(entry.app),caption,element('span',entry.project.year||'','file-year'));
+      b.setAttribute('aria-pressed',String(entry.index===selected));
+      list.append(b);
+    }
+    const current=visible.find(e=>e.index===selected);
+    renderPreview(current);
+    $('#projects-status').textContent=visible.length+(visible.length===1?' projet':' projets')+(current?' · '+current.project.title:'');
+  }
+  function navigateFolder(key,selectedIndex=-1) {
+    folder=key;
+    selected=selectedIndex;
+    $('#projects-title').textContent=key==='all'?'Travaux':names[key]+' — Travaux';
+    $('#project-location').textContent=key==='all'?'Bureau / Travaux':'Bureau / Travaux / '+names[key];
+    renderFolders();
+    renderFiles();
+    $('#projects-list').scrollTop=0;
+  }
+  const macWindows = window.PortfolioWindows;
+  const dockButtons = new Map(), workspaceMemory = new Map();
+  let galleryMemory=null;
+  function locationButton(key){return dockButtons.get(key)||dockButtons.get('works');}
+  function updateDock(){
+    for(const [key,b] of dockButtons){
+      const showing=key==='works'
+        ? !projectsWindow.hidden&&!projectsWindow.classList.contains('window-leaving')
+        : !workspace.hidden&&!workspace.classList.contains('window-leaving')&&activeApp===key;
+      const minimized=key==='works'?!!galleryMemory:workspaceMemory.has(key);
+      const label=key==='works'?'Travaux':names[key];
+      b.classList.toggle('dock-running',showing||minimized);
+      b.classList.toggle('dock-active',showing);
+      b.setAttribute('aria-label',label+' (Dock)');
+    }
+  }
+  function installDock(){
+    for(const key of ['works',...appKeys]){
+      const label=key==='works'?'Travaux':names[key];
+      const b=button('','dock-item',()=>key==='works'?openProjects(b):openApp(key,b));
+      b.title=label;b.append(icon(key==='works'?'all':key),element('span',label,'dock-label'));
+      dockButtons.set(key,b);$('#desktop-dock').append(b);
+    }
+    $('#desktop-dock').style.setProperty('--dock-count',String(dockButtons.size));
+    updateDock();
+  }
+  function focusBack(element,fallback){
+    const anchored=element?.isConnected&&!element.closest('[hidden]')?element:fallback;
+    anchored?.focus({preventScroll:true});
+  }
+  function openProjects(opener,key='all'){
+    if(!projectsWindow.hidden&&!projectsWindow.classList.contains('window-leaving')){
+      closePanels();projectsWindow.focus({preventScroll:true});return;
+    }
+    state.projectsOpener=opener?.closest('.popover')?state.opener:opener;
+    closePanels();
+    if(workspace.classList.contains("window-leaving")){macWindows.hideNow(workspace);clearMedia($("#workspace-stage"));}
+    else parkWorkspace(false);
+    const saved=galleryMemory;galleryMemory=null;
+    navigateFolder(saved?.folder||key,saved?.selected);
+    macWindows.show(projectsWindow,opener?.closest('.popover')?locationButton('works'):opener,saved?.frame);
+    announce($('#projects-title').textContent);updateDock();
+  }
+  function hideProjects(restoreFocus=false,park=false,animate=true){
+    if(projectsWindow.hidden)return;
+    const target=locationButton('works'),origin=state.projectsOpener;
+    galleryMemory=park?{folder,selected,frame:macWindows.geometry(projectsWindow)}:null;
+    const pane=$('#project-preview');
+    pauseVideos(pane);
+    const finish=()=>{clearMedia(pane);if(restoreFocus)focusBack(park?target:origin,target);updateDock();};
+    if(animate){macWindows.hide(projectsWindow,{target,minimize:park,done:finish});updateDock();}
+    else{macWindows.hideNow(projectsWindow);finish();}
+  }
+  const workspace = $('#workspace-window');
+  const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)');
+  const workspaceProfiles = {
+    photoshop: {stage:'Plan de travail',list:'Documents',mode:'canvas'},
+    illustrator: {stage:'Plan de travail',list:'Planches',mode:'canvas'},
+    indesign: {stage:'Planche',list:'Publications',mode:'layout'},
+    aftereffects: {stage:'Composition',list:'Compositions',mode:'motion'},
+    premiere: {stage:'Moniteur du programme',list:'Séquences',mode:'motion'},
+    touchdesigner: {stage:'Sortie vidéo',list:'Patches',mode:'node'},
+    blender: {stage:'Rendu',list:'Scènes',mode:'render'},
+    figma: {stage:'Frame',list:'Maquettes',mode:'layout'},
+    other: {stage:'Aperçu',list:'Projets',mode:'canvas'}
+  };
+  let activeApp = 'photoshop';
+  let activeProjects = [];
+  let activeProject = -1;
+  let activeMedium = 0;
+  let trueSize = false;
+  function showWorkspaceMedia() {
+    const stage=$('#workspace-stage'),entry=activeProjects[activeProject],zoom=$('#workspace-zoom');
+    clearMedia(stage);
+    const m=entry&&projectMedia(entry.project)[activeMedium];
+    const image=!!m&&m.type.startsWith('image/');
+    zoom.hidden=!image;
+    zoom.textContent=trueSize&&image?'Adapter à la fenêtre':'Taille réelle';
+    zoom.setAttribute('aria-pressed',String(trueSize&&image));
+    stage.classList.toggle('actual-size',trueSize&&image);
+    stage.scrollTop=0;stage.scrollLeft=0;
+    if(m){
+      const frame=element('div','','workspace-artwork'+(image?' artwork-image':''));
+      const visual=viewer(m,entry.project.title);
+      frame.append(visual);stage.append(frame);
+      if(visual.tagName==='VIDEO'){
+        const poster=projectMedia(entry.project).find(item=>item.type.startsWith('image/'));
+        if(poster)visual.poster=poster.data;
+        visual.preload='auto';
+        const pending=element('span','Préparation de la vidéo…','workspace-loading');
+        pending.setAttribute('role','status');
+        frame.append(pending);
+        const ready=()=>pending.remove();
+        visual.addEventListener('loadedmetadata',ready,{once:true});
+        visual.addEventListener('error',()=>{
+          if(visual.hidden)ready();
+        });
+      }
+    }else{
+      const empty=element('div','','workspace-stage-empty');
+      empty.append(icon(activeApp),element('p',entry?'Ce projet n’a pas de média à prévisualiser.':'Aucun projet dans ce logiciel.'));
+      stage.append(empty);
+    }
+    for(const b of $('#workspace-media').children)b.setAttribute('aria-pressed',String(Number(b.dataset.medium)===activeMedium));
+  }
+  function selectWorkspaceProject(i,fromList=false) {
+    if(i<0||i>=activeProjects.length)return;
+    activeProject=i;activeMedium=0;trueSize=false;
+    renderWorkspaceProject();
+    if(compact.matches) $('.workspace-body').scrollTop=0;
+    if(fromList)$('#workspace-projects').querySelector('[aria-pressed="true"]')?.focus();
+    else $('#workspace-projects').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function renderWorkspaceProject() {
+    const entry=activeProjects[activeProject];
+    const count=activeProjects.length,list=$('#workspace-projects'),files=$('#workspace-media'),meta=$('#workspace-properties');
+    for(const b of list.children)b.setAttribute('aria-pressed',String(Number(b.dataset.project)===activeProject));
+    $('#workspace-project-title').textContent=entry?entry.project.title:'Aucun document ouvert';
+    $('#workspace-count').textContent=entry?'Projet '+(activeProject+1)+' sur '+count:'Aucun projet';
+    $('#workspace-prev').disabled=activeProject<=0;
+    $('#workspace-next').disabled=activeProject<0||activeProject>=count-1;
+    files.replaceChildren();meta.replaceChildren();
+    if(entry){
+      const media=projectMedia(entry.project);
+      if(media.length>1)media.forEach((m,i)=>{
+        const kind=m.type.startsWith('video/')?'Vidéo':'Image';
+        const b=button(kind+' '+(i+1),'workspace-media-button',()=>{
+          activeMedium=i;trueSize=false;showWorkspaceMedia();
+        });
+        b.dataset.medium=String(i);b.setAttribute('aria-pressed',String(i===activeMedium));
+        files.append(b);
+      });
+      renderDetails(meta,entry,false);
+    }
+    if(!meta.children.length)meta.append(element('p',entry?'Pas de détails supplémentaires.':'Les détails du projet s’afficheront ici.','workspace-info-empty'));
+    files.hidden=!files.children.length;
+    $('#workspace-main').scrollTop=0;
+    showWorkspaceMedia();
+  }
+  function openApp(app,opener) {
+    if(!hasApp(app))return;
+    if(!workspace.hidden&&!workspace.classList.contains('window-leaving')&&activeApp===app){
+      closePanels();workspace.focus({preventScroll:true});return;
+    }
+    const restoreOpener=opener?.closest('.popover')?state.opener:opener;
+    closePanels();
+    if(projectsWindow.classList.contains('window-leaving')){macWindows.hideNow(projectsWindow);clearMedia($('#project-preview'));}
+    else if(!projectsWindow.hidden)hideProjects(false,true,false);
+    if(!workspace.hidden&&!workspace.classList.contains('window-leaving'))parkWorkspace(false);
+    else if(!workspace.hidden)macWindows.hideNow(workspace);
+    state.workspaceOpener=restoreOpener;
+    const saved=workspaceMemory.get(app);workspaceMemory.delete(app);
+    activeApp=app;activeProjects=entries.filter(e=>e.app===app);
+    activeProject=activeProjects.length?Math.min(saved?.project??0,activeProjects.length-1):-1;
+    activeMedium=saved?.medium||0;trueSize=saved?.zoom||false;
+    const profile=workspaceProfiles[app];
+    workspace.dataset.mode=profile.mode;
+    $('#workspace-title').textContent=names[app];
+    $('#workspace-app-icon').replaceChildren(icon(app));
+    $('#workspace-stage-label').textContent=profile.stage;
+    $('#workspace-list-label').textContent=profile.list;
+    const list=$('#workspace-projects');
+    list.replaceChildren();
+    activeProjects.forEach((entry,i)=>{
+      const b=button('','workspace-project-button',()=>selectWorkspaceProject(i,true));
+      const m=projectMedia(entry.project)[0];
+      if(m&&m.type.startsWith('image/')){
+        const thumbnail=viewer(m,entry.project.title,true);thumbnail.alt='';b.append(thumbnail);
+      }else b.append(element('span','',m?'workspace-film-icon':'file-icon'));
+      b.append(element('span',entry.project.title));b.dataset.project=String(i);
+      list.append(b);
+    });
+    if(!list.children.length)list.append(element('p','Aucun projet pour le moment.','workspace-info-empty'));
+    renderWorkspaceProject();
+    if(compact.matches) $('.workspace-body').scrollTop=0;
+    macWindows.show(workspace,opener?.closest('.popover')?locationButton(app):opener,saved?.frame);
+    list.scrollTop=0;list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+    const video=$('#workspace-stage video');
+    if(video&&Number.isFinite(saved?.time)&&saved.time>0){
+      const seek=()=>{if(Number.isFinite(video.duration))video.currentTime=Math.min(saved.time,video.duration);};
+      if(video.readyState>0)seek();else video.addEventListener('loadedmetadata',seek,{once:true});
+    }
+    announce(names[app]+' ouvert');updateDock();
+  }
+  function closeWorkspace(restoreFocus=false,park=false,animate=true) {
+    if(workspace.hidden)return;
+    const stage=$('#workspace-stage'),target=locationButton(activeApp),origin=state.workspaceOpener;
+    if(park){
+      const video=stage.querySelector('video');
+      workspaceMemory.set(activeApp,{
+        project:activeProject,medium:activeMedium,zoom:trueSize,time:video?.currentTime||0,frame:macWindows.geometry(workspace)
+      });
+    }else workspaceMemory.delete(activeApp);
+    pauseVideos(workspace);
+    const finish=()=>{clearMedia(stage);if(restoreFocus)focusBack(park?target:origin,target);updateDock();};
+    if(animate){macWindows.hide(workspace,{target,minimize:park,done:finish});updateDock();}
+    else{macWindows.hideNow(workspace);finish();}
+  }
+  function parkWorkspace(animate){closeWorkspace(animate,true,animate);}
+  macWindows.wire(workspace,{close:()=>closeWorkspace(true),minimize:()=>parkWorkspace(true)});
+  macWindows.wire(projectsWindow,{close:()=>hideProjects(true),minimize:()=>hideProjects(true,true)});
+  installDock();
+  $('#workspace-all').addEventListener('click',()=>openProjects(locationButton('works')));
+  $('#workspace-prev').addEventListener('click',()=>selectWorkspaceProject(activeProject-1));
+  $('#workspace-next').addEventListener('click',()=>selectWorkspaceProject(activeProject+1));
+  $('#workspace-zoom').addEventListener('click',()=>{
+    trueSize=!trueSize;
+    // Ce bouton ne concerne que les images. Il ne recharge pas le média.
+    $('#workspace-stage').classList.toggle('actual-size',trueSize);
+    $('#workspace-zoom').textContent=trueSize?'Adapter à la fenêtre':'Taille réelle';
+    $('#workspace-zoom').setAttribute('aria-pressed',String(trueSize));
+  });
+  function home(reset=false){
+    closePanels();
+    if(!projectsWindow.hidden)hideProjects(false,!reset,false);
+    if(!workspace.hidden)closeWorkspace(false,!reset,false);
+    if(reset){galleryMemory=null;workspaceMemory.clear();}
+    updateDock();
   }
   document.addEventListener('click', (event) => {
     const appButton = event.target.closest('[data-app]');
@@ -87,23 +443,13 @@
     const actionButton = event.target.closest('[data-action]');
     if (actionButton) {
       const action = actionButton.dataset.action;
-      if (action === 'home') home();
-      else if (action === 'reset') { home();state.photoshop=false;$('#restore-photoshop').hidden=true;setLayer(true);$('#photoshop-window').classList.remove('restored'); }
+      if (action === 'home'||action === 'reset') home(action==='reset');
+      else if (action === 'projects') openProjects(actionButton);
       else showPanel(action,actionButton);
       return;
     }
     if (!event.target.closest('.popover')) closePanels();
   });
-  $$('#photoshop-window [data-window-action]').forEach(button => button.addEventListener('click', () => {
-    const action = button.dataset.windowAction;
-    if (action === 'close') closePhotoshop();
-    if (action === 'minimize') { $('#photoshop-window').hidden = true;$('#restore-photoshop').hidden = false;$('#restore-photoshop').focus();announce('Photoshop réduit'); }
-    if (action === 'maximize') { $('#photoshop-window').classList.toggle('restored');announce('Taille de la fenêtre modifiée'); }
-  }));
-  $('#ps-titlebar').addEventListener('dblclick',e=>{if(!e.target.closest('button'))$('#photoshop-window').classList.toggle('restored');});
-  $('#layer-visibility').addEventListener('click',()=>setLayer(!state.layer));
-  $('.layer-select').addEventListener('click',()=>{announce('Layers 1 sélectionné');});
-  $('#close-empty').addEventListener('click',()=>{$('#empty-window').hidden=true;state.appOpener?.focus();});
   $('#wifi-switch').addEventListener('click',()=>{
     state.wifi=!state.wifi; $('#wifi-switch').setAttribute('aria-checked',String(state.wifi));
     $('#wifi-networks').hidden=!state.wifi; document.body.classList.toggle('wifi-off',!state.wifi);
@@ -116,8 +462,8 @@
   document.addEventListener('keydown', event=>{
     if (event.key === 'Escape') {
       if (state.panel) closePanels(true);
-      else if (!$('#empty-window').hidden) { $('#empty-window').hidden=true;state.appOpener?.focus(); }
-      else if (!$('#photoshop-window').hidden) closePhotoshop();
+      else if (!projectsWindow.hidden) hideProjects(true);
+      else if (!workspace.hidden) closeWorkspace(true);
     }
   });
 })();

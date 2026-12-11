@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier portfolio</title>
+<style>
+:root{color-scheme:dark;--desk:#140e24;--panel:#1d1930;--line:#46385c;--text:#f4eefc;--sub:#d0c4df;--accent:#cab2ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 68% 0%,#33204d,transparent 58%),var(--desk);color:var(--text);font:16px/1.5 system-ui,sans-serif;min-height:100vh}main{max-width:1120px;margin:auto;padding:clamp(16px,4vw,48px)}
+.eyebrow{letter-spacing:.14em;text-transform:uppercase;font:700 13px ui-monospace,monospace;color:var(--accent)}h1{font-size:clamp(34px,6vw,64px);line-height:1.04;margin:12px 0}h2,h3,p{margin:0 0 .65rem}p,.muted{color:var(--sub)}
+.window{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:0 15px 40px #09061480}.bar{background:#322744;padding:9px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;font-weight:700}.marks{color:var(--accent);letter-spacing:5px}.actions,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.actions{margin:22px 0 12px}.layout{display:grid;grid-template-columns:minmax(235px,1fr) minmax(0,2fr);gap:16px}.pad{padding:16px}.project{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}.project:last-child{border-bottom:0}
+button,.button{font:inherit;font-weight:650;padding:7px 12px;background:#302744;border:1px solid #736093;border-radius:6px;color:var(--text);cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.primary{background:var(--accent);color:#1b102d;border-color:var(--accent)}:focus-visible{outline:2px solid #eadbff;outline-offset:3px}
+label:not(.button){display:grid;gap:5px;font-weight:650}input:not([type=checkbox]),textarea,select{width:100%;min-width:0;background:#151123;border:1px solid #74618f;color:var(--text);font:inherit;border-radius:6px;padding:8px}textarea{resize:vertical;min-height:126px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.full{grid-column:1/-1}.badge{display:inline-block;font-size:13px;padding:1px 6px;border:1px solid var(--line);border-radius:5px;margin-left:7px;color:var(--sub)}.small,small{font-size:14px;color:var(--sub)}.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:9px 0}.media:empty{display:none}.thumb{display:grid;align-content:start;gap:6px;min-width:0;background:#151123;padding:8px;border-radius:6px;overflow-wrap:anywhere}.thumb img,.thumb video{width:100%;height:90px;object-fit:contain;background:#0c0914}.thumb button{font-size:14px;justify-self:start}
+#status{min-height:26px;margin:8px 0}#status[data-error=true]{color:#ffbdbf}[hidden]{display:none!important}@media(max-width:680px){.layout,.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Portfolio / Administration locale</div>
+<h1>Atelier projets</h1>
+<p>Ajoute tes créations, écris les fiches et choisis ce qui apparaît dans le portfolio.</p>
+<div class="actions">
+<button type="button" class="primary" id="new">+ Nouveau projet</button>
+<button type="button" id="backup">Sauvegarder en JSON</button>
+<button type="button" id="importButton">Importer un JSON</button>
+<button type="button" id="restoreLocal" hidden>Restaurer la sauvegarde locale</button>
+<input type="file" id="import" hidden>
+<button type="button" id="linkSite">Relier le dossier du site</button>
+<button type="button" id="syncSite" hidden>Synchroniser maintenant</button>
+<button type="button" id="unlinkSite" hidden>Délier le dossier</button>
+<button type="button" id="export">Télécharger l’export</button>
+</div>
+<p class="small">Les fiches sont enregistrées dans ce navigateur. Garde une sauvegarde JSON pour changer d’ordinateur ou restaurer tes projets. Relie le dossier dist pour actualiser la galerie locale après chaque modification enregistrée. Rien n’est envoyé à GitHub automatiquement.</p>
+<p id="site-status" class="small" role="status">Aucun dossier relié.</p>
+<p id="status" role="status" aria-live="polite"></p>
+<div class="layout">
+<section class="window" aria-labelledby="listLabel"><div class="bar"><span id="listLabel">Mes projets</span><span class="marks" aria-hidden="true">▪ ▪</span></div><div class="pad" id="list"></div></section>
+<section class="window" aria-labelledby="editorLabel"><div class="bar"><span id="editorLabel">Nouveau projet</span><span class="marks" aria-hidden="true">▪ ▪</span></div>
+<form id="project" class="pad fields">
+<label class="full">Titre <input name="title" maxlength="160" required placeholder="Ex. : Visuels pour un live techno"></label>
+<label>Catégorie <input name="category" maxlength="100" placeholder="Ex. : VJing"></label>
+<label>Année <input name="year" maxlength="20" inputmode="numeric" placeholder="Ex. : 2026"></label>
+<label>Mon rôle <input name="role" maxlength="160" placeholder="Ex. : Création des visuels"></label>
+<label>Outils <input name="tools" maxlength="200" placeholder="Ex. : TouchDesigner, Blender"></label>
+<label class="full">Dossier du logiciel
+<select name="app">
+<option value="">Automatique, selon les outils indiqués</option>
+<option value="photoshop">Photoshop</option><option value="indesign">InDesign</option>
+<option value="illustrator">Illustrator</option><option value="premiere">Premiere Pro</option>
+<option value="aftereffects">After Effects</option><option value="touchdesigner">TouchDesigner</option>
+<option value="blender">Blender</option><option value="figma">Figma</option><option value="other">Autres logiciels</option>
+</select>
+<small>Si tu as utilisé plusieurs logiciels, choisis celui dans lequel tu veux retrouver la fiche sur le site.</small>
+</label>
+<label class="full">Description <textarea name="description" maxlength="12000" placeholder="Présente le projet avec tes mots."></textarea></label>
+<label class="full">Lien vidéo ou projet (facultatif) <input name="link" type="url" maxlength="1000" placeholder="https://…"><small>Pour les vidéos longues, privilégie un lien Vimeo ou YouTube.</small></label>
+<div class="full"><label>Médias <input type="file" id="media" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm"></label>
+<small>PNG, JPG, WebP, GIF, AVIF, MP4 ou WebM. 50 Mo par vidéo, 12 Mo par image et 65 Mo au total. Le premier média sert de couverture.</small>
+<div class="media" id="previews"></div></div>
+<label class="full"><span><input name="visible" type="checkbox"> Inclure dans l’export de la galerie</span><small>Décoche pour garder le projet en brouillon.</small></label>
+<div class="full row"><button class="primary" type="submit">Enregistrer le projet</button></div>
+</form>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+const q=s=>document.querySelector(s), form=q('#project'), list=q('#list'), status=q('#status');
+const fields={title:160,category:100,year:20,role:160,tools:200,description:12000,link:1000};
+const projectApps=new Set(['','photoshop','indesign','illustrator','premiere','aftereffects','touchdesigner','blender','figma','other']);
+const allowed=new Set(['image/png','image/jpeg','image/webp','image/gif','image/avif','video/mp4','video/webm']);
+const MiB=1024*1024, maxVideo=50*MiB, maxImage=12*MiB, maxAll=65*MiB;
+const mediaLimit=type=>type.startsWith('video/')?maxVideo:maxImage;
+const format='atelier-portfolio', version=1;
+let items=[], editing=null, media=[], dirty=false, busy=false, db, linkedSite=null, localToken=null;
+const localEditor=location.protocol==="http:"&&location.hostname==="127.0.0.1";
+const writeMode={mode:"readwrite"};
+function note(s,error=false){status.textContent=s;status.dataset.error=error;}
+function url(s){if(!s)return '';try{const u=new URL(s);if(['https:','http:'].includes(u.protocol)&&!u.username&&!u.password)return u.href;}catch{}throw Error('Indique un lien qui commence par https:// ou http://.');}
+function mediaBytes(m){const b=m.data.slice(m.data.indexOf(',')+1);return b.length*3/4-(b.endsWith('==')?2:b.endsWith('=')?1:0);}
+function checked(data){
+ if(!data||data.format!==format||data.version!==version||!Array.isArray(data.projects)||data.projects.length>250)throw Error('Ce fichier n’est pas une sauvegarde compatible.');
+ const ids=new Set();let total=0;
+ return data.projects.map(v=>{
+  if(!v||typeof v.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(v.id)||ids.has(v.id)||typeof v.visible!=='boolean'||!Array.isArray(v.media)||v.media.length>100)throw Error('Une fiche de la sauvegarde est invalide.');
+  ids.add(v.id);const p={id:v.id,visible:v.visible,app:projectApps.has(v.app)?v.app:''};
+  for(const [k,max] of Object.entries(fields)){if(typeof v[k]!=='string'||v[k].length>max)throw Error('Un champ de la sauvegarde est invalide.');p[k]=v[k];}
+  if(!p.title.trim())throw Error('Chaque projet doit avoir un titre.');p.link=url(p.link);
+  p.media=v.media.map(m=>{
+   if(!m||typeof m.name!=='string'||typeof m.alt!=='string'||m.alt.length>170||typeof m.data!=='string'||!allowed.has(m.type)||!m.data.startsWith('data:'+m.type+';base64,')||!/^data:[^,]+,[A-Za-z0-9+/]+={0,2}$/.test(m.data))throw Error('Un média de la sauvegarde est invalide.');
+   const bytes=mediaBytes(m);
+   if(!Number.isInteger(bytes)||bytes<=0||bytes>mediaLimit(m.type)||(total+=bytes)>maxAll)throw Error('Cette sauvegarde dépasse la limite des médias.');
+   return {type:m.type,data:m.data,name:m.name.slice(0,160),alt:m.alt};
+  });return p;
+ });
+}
+function snapshot(projects=items){return {format,version,projects};}
+function database(){return new Promise((ok,no)=>{const r=indexedDB.open('gabriel-atelier-portfolio-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('documents');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no(Error('Stockage bloqué.'));});}
+function read(key='projects'){return new Promise((ok,no)=>{const r=db.transaction('documents').objectStore('documents').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+function persist(key,value){return new Promise((ok,no)=>{const tx=db.transaction('documents','readwrite');tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Écriture annulée.'));const store=tx.objectStore('documents');if(value===null)store.delete(key);else store.put(value,key);});}
+async function setItems(next){if(db)await persist('projects',snapshot(next));items=next;renderList();return await syncLinkedSite();}
+function siteStatus(message=''){
+ const supported=localEditor||typeof window.showDirectoryPicker==='function';
+ q('#linkSite').hidden=!supported;
+ q('#linkSite').textContent=localEditor?(linkedSite?'Reconnecter au site local':'Activer la synchronisation locale'):(linkedSite?'Relier / réautoriser le dossier':'Relier le dossier du site');
+ q('#syncSite').hidden=!supported||!linkedSite;
+ q('#unlinkSite').hidden=!linkedSite;
+ q('#site-status').textContent=message||(!supported?'Synchronisation directe indisponible ici. Ouvre l’atelier via le serveur local (voir le README), ou utilise le téléchargement.':linkedSite?'Dossier relié : dist. La galerie est synchronisée après chaque modification enregistrée.':'Aucun dossier relié. Choisis le dossier dist de la version mise à jour du site.');
+}
+function stamp(f){return f.size+':'+f.lastModified;}
+function publicProjects(){return items.filter(p=>p.visible).map(({visible,...p})=>p);}
+function exportCode(){return 'globalThis.PORTFOLIO_PROJECTS = '+JSON.stringify(publicProjects()).replace(/</g,'\\u003c')+';\n';}
+async function siteFiles(handle){
+ if(handle.name!=='dist')throw Error('Choisis le dossier dist de ton portfolio.');
+ const index=await handle.getFileHandle('index.html');
+ if(!/id=["']projects-window["']/.test(await (await index.getFile()).text()))throw Error('Ce dossier contient une ancienne version du site. Récupère d’abord la version avec la galerie.');
+ return handle.getFileHandle('projects-data.js');
+}
+async function syncLinkedSite(){
+ if(!linkedSite)return '';
+ try{
+  if(linkedSite.local){
+   if(!localEditor)throw Error('Ouvre l’atelier via son adresse locale.');
+   const state=await siteRequest();
+   if(state.rev!==linkedSite.lastStamp)throw Error('Le fichier du site a changé. Vérifie-le, puis clique sur « Reconnecter au site local ».');
+   if(!linkedSite.managed&&!state.empty&&!confirm('Le site contient déjà des projets. Les remplacer par les projets cochés dans cet atelier ?'))return ' Synchronisation annulée.';
+   const next=await siteRequest({rev:linkedSite.lastStamp,projects:publicProjects()});
+   linkedSite.lastStamp=next.rev;linkedSite.managed=true;
+   if(db){try{await persist('linkedSite',linkedSite);}catch{siteStatus('Galerie mise à jour. Reconnecte le site local à la prochaine ouverture.');return ' Galerie locale mise à jour.';}}
+   siteStatus('Galerie locale à jour. Actualise le site pour voir les changements.');return ' Galerie locale mise à jour.';
+  }
+  if(await linkedSite.handle.queryPermission(writeMode)!=='granted')throw Error('Clique sur « Relier / réautoriser le dossier ».');
+  const target=await siteFiles(linkedSite.handle), current=await target.getFile();
+  if(stamp(current)!==linkedSite.lastStamp)throw Error('Le fichier du site a changé depuis la dernière synchronisation. Vérifie-le, puis relie de nouveau le dossier.');
+  const code=exportCode();
+  if(!linkedSite.managed){
+   const old=await current.text();
+   if(old.trim()!==code.trim()&&!/^\s*(?:\/\/[^\n]*\n\s*)?globalThis\.PORTFOLIO_PROJECTS\s*=\s*\[\s*\]\s*;?\s*$/.test(old)
+      &&!confirm('Le site contient déjà des projets. Les remplacer par les projets cochés dans cet atelier ?'))return ' Synchronisation annulée.';
+  }
+  const stream=await target.createWritable();
+  try{await stream.write(code);await stream.close();}catch(e){try{await stream.abort();}catch{}throw e;}
+  linkedSite.lastStamp=stamp(await target.getFile());linkedSite.managed=true;
+  if(db){try{await persist('linkedSite',linkedSite);}catch{siteStatus('Fichier mis à jour. Le dossier devra être relié à nouveau à la prochaine ouverture.');return ' Galerie locale mise à jour.';}}
+  siteStatus('Galerie locale à jour. Actualise le site pour voir les changements.');return ' Galerie locale mise à jour.';
+ }catch(e){siteStatus('Pas de synchronisation : '+(e.message||'dossier inaccessible.')+' Tu peux toujours télécharger l’export.');return ' Galerie non synchronisée.';}
+}
+async function siteRequest(payload){
+ const result=await fetch('/_atelier/projects',payload===undefined?{cache:'no-store'}:{
+ method:'POST',headers:{'Content-Type':'application/json','X-Atelier-Token':localToken},body:JSON.stringify(payload)
+ });
+ if(!result.ok)throw Error(result.status===409?'Le fichier du site a changé. Reconnecte le site local.':'Serveur local indisponible ou données refusées.');
+ const state=await result.json();
+ if(typeof state.rev!=='string')throw Error('Serveur local non reconnu.');
+ if(payload===undefined){if(typeof state.token!=='string')throw Error('Serveur local non reconnu.');localToken=state.token;}
+ return state;
+}
+q('#linkSite').onclick=()=>run(async()=>{
+ if(dirty)throw Error('Enregistre ou annule la fiche en cours avant de relier le dossier.');
+ try{
+  if(localEditor){const state=await siteRequest();linkedSite={local:true,lastStamp:state.rev,managed:false};}
+  else{const handle=await window.showDirectoryPicker({id:'gabriel-portfolio-dist',mode:'readwrite'});const target=await siteFiles(handle);linkedSite={handle,lastStamp:stamp(await target.getFile()),managed:false};}
+  if(db){try{await persist('linkedSite',linkedSite);}catch{siteStatus('Dossier relié pour cette session seulement.');return;}}
+  siteStatus('Dossier relié. Clique sur « Synchroniser maintenant » pour envoyer les fiches déjà enregistrées.');
+ }catch(e){if(e.name!=='AbortError')siteStatus('Dossier non relié : '+(e.name==='NotFoundError'?'il manque le fichier projects-data.js de la version mise à jour.':e.message||'dossier inaccessible.'));}
+});
+q('#syncSite').onclick=()=>run(async()=>{
+ if(dirty)throw Error('Enregistre la fiche en cours avant de synchroniser.');
+ const outcome=await syncLinkedSite();if(outcome)note(outcome.trim());
+});
+q('#unlinkSite').onclick=()=>run(async()=>{
+ if(db)await persist('linkedSite',null);
+ linkedSite=null;siteStatus();note('Dossier délié. Aucun fichier du site n’a été modifié.');
+});
+function btn(s,fn){const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=fn;return b;}
+function edit(p){editing=p?.id??null;for(const k of Object.keys(fields))form.elements.namedItem(k).value=p?.[k]??'';form.elements.visible.checked=p?.visible??false;form.elements.app.value=projectApps.has(p?.app)?p.app:'';media=(p?.media??[]).map(m=>({...m}));dirty=false;q('#editorLabel').textContent=p?'Modifier le projet':'Nouveau projet';renderMedia();}
+function mayLeave(){return !dirty||confirm('Quitter la fiche sans enregistrer tes changements ?');}
+function renderList(){
+ list.replaceChildren();
+ if(!items.length){const p=document.createElement('p');p.textContent='Aucun projet pour le moment.';list.append(p);}
+ for(const [i,p] of items.entries()){
+  const box=document.createElement('article');box.className='project';const h=document.createElement('h3'),badge=document.createElement('span');h.textContent=p.title;badge.className='badge';badge.textContent=p.visible?'Dans la galerie':'Brouillon';h.append(badge);
+  const a=document.createElement('div');a.className='row';
+  const up=btn('Monter',()=>move(i,-1)),down=btn('Descendre',()=>move(i,1));up.disabled=i===0;down.disabled=i===items.length-1;
+  a.append(btn('Modifier',()=>{if(!busy&&mayLeave()){edit(p);form.elements.title.focus();}}),up,down,btn('Supprimer',()=>run(async()=>{if(editing===p.id&&!mayLeave())return;if(!confirm('Supprimer « '+p.title+' » ?'))return;const sync=await setItems(items.filter(v=>v.id!==p.id));if(editing===p.id)edit(null);note('Projet supprimé.'+sync);})));
+  box.append(h,a);list.append(box);
+ }
+}
+function renderMedia(){
+ const box=q('#previews');box.replaceChildren();
+ media.forEach((m,i)=>{
+  const div=document.createElement('div');div.className='thumb';
+  const el=document.createElement(m.type.startsWith('video/')?'video':'img');el.src=m.data;if(el.tagName==='IMG')el.alt=m.alt;else{el.controls=true;el.preload='metadata';}
+  const name=document.createElement('small');name.textContent=(i===0?'Couverture · ':'')+m.name;
+  div.append(el,name);
+  if(el.tagName==='IMG'){const lbl=document.createElement('label'),alt=document.createElement('input');lbl.textContent='Texte alternatif';alt.value=m.alt;alt.maxLength=170;alt.oninput=()=>{m.alt=alt.value;el.alt=alt.value;dirty=true;};lbl.append(alt);div.append(lbl);}
+  if(i)div.append(btn('Mettre en couverture',()=>{if(busy)return;media.splice(i,1);media.unshift(m);dirty=true;renderMedia();}));
+  div.append(btn('Retirer',()=>{if(busy)return;media.splice(i,1);dirty=true;renderMedia();}));box.append(div);
+ });
+}
+async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){note(e.name==='QuotaExceededError'?'Le navigateur manque d’espace. Réduis le poids des médias ou conserve une sauvegarde JSON.':e.message||'Cette action n’a pas abouti.',true);}finally{busy=false;}}
+function move(i,delta){return run(async()=>{const j=i+delta;if(j<0||j>=items.length)return;const next=[...items];[next[i],next[j]]=[next[j],next[i]];const sync=await setItems(next);note('Ordre mis à jour.'+sync);});}
+function loadFile(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(Error('Impossible de lire le fichier.'));r.readAsDataURL(f);});}
+function download(name,content,type){const href=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);}
+form.addEventListener('input',()=>{dirty=true;});
+q('#new').onclick=()=>{if(!busy&&mayLeave()){edit(null);form.elements.title.focus();}};
+q('#media').onchange=e=>{const files=Array.from(e.target.files);e.target.value='';run(async()=>{
+ if(!files.length)return;
+ if(files.length+media.length>100)throw Error('Limite : 100 médias par projet.');
+ const used=items.filter(p=>p.id!==editing).flatMap(p=>p.media).concat(media).reduce((a,m)=>a+mediaBytes(m),0);
+ if(files.some(f=>!allowed.has(f.type)||f.size<=0))throw Error('Format non accepté ou fichier vide.');
+ const oversized=files.find(f=>f.size>mediaLimit(f.type));
+ if(oversized)throw Error(oversized.name+' dépasse '+(mediaLimit(oversized.type)/MiB)+' Mo.');
+ if(used+files.reduce((a,f)=>a+f.size,0)>maxAll)throw Error('La collection dépasserait 65 Mo de médias. Remplace les vidéos longues par un lien.');
+ const added=[];for(const f of files)added.push({name:f.name.slice(0,160),type:f.type,data:await loadFile(f),alt:''});
+ media.push(...added);dirty=true;renderMedia();note(added.length+' média(s) ajouté(s). Enregistre la fiche pour les conserver.');
+});};
+form.onsubmit=e=>{e.preventDefault();run(async()=>{
+ const p={id:editing||('p-'+Date.now().toString(36)+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2)),x=>x.toString(36)).join('-')),visible:form.elements.visible.checked,app:form.elements.app.value,media:media.map(m=>({...m}))};
+ for(const k of Object.keys(fields))p[k]=form.elements.namedItem(k).value.trim();
+ if(!p.title)throw Error('Donne un titre à ton projet.');p.link=url(p.link);
+ const next=editing?items.map(v=>v.id===editing?p:v):[...items,p];
+ if(next.length>250)throw Error('Limite : 250 projets.');
+ const sync=await setItems(next);edit(p);note((db?'Projet enregistré dans ce navigateur.':'Projet gardé pour cette session seulement. Télécharge une sauvegarde JSON.')+sync);
+});};
+q('#backup').onclick=()=>run(async()=>{if(!items.length)throw Error('Enregistre au moins un projet avant de sauvegarder.');if(dirty)throw Error('Enregistre la fiche en cours avant de télécharger la sauvegarde.');download('portfolio-sauvegarde.json',JSON.stringify(snapshot()),'application/json');note('Sauvegarde JSON téléchargée, brouillons inclus.');});
+q('#importButton').onclick=()=>{if(!busy&&mayLeave())q('#import').click();};
+async function restoreFrom(f){
+ if(f.size>96*MiB)throw Error('Ce fichier est trop volumineux.');
+ let doc;try{doc=JSON.parse(await f.text());}catch{throw Error('Ce fichier n’est pas un JSON lisible.');}
+ const next=checked(doc);
+ if(items.length&&!confirm('Remplacer les '+items.length+' projet(s) actuels par cette sauvegarde ?'))return;
+ const sync=await setItems(next);edit(null);note(next.length+' projet(s) restauré(s).'+(db?'':' Télécharge une sauvegarde avant de fermer.')+sync);
+ return true;
+}
+q('#import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run(()=>restoreFrom(f));};
+q('#restoreLocal').onclick=()=>run(async()=>{
+ if(!mayLeave())return;
+ const state=await siteRequest();if(!state.restoreAvailable)throw Error('Sauvegarde locale indisponible.');
+ const result=await fetch('/_atelier/restore',{method:'POST',headers:{'X-Atelier-Token':localToken}});
+ if(!result.ok)throw Error('Impossible de lire la sauvegarde locale.');
+ const done=await restoreFrom(await result.blob());if(done)q('#restoreLocal').hidden=true;
+});
+q('#export').onclick=()=>run(async()=>{if(dirty)throw Error('Enregistre la fiche en cours avant d’exporter.');const chosen=items.filter(p=>p.visible);if(!chosen.length&&!confirm('Exporter une galerie vide ? Les projets ne seront plus affichés après le remplacement du fichier.'))return;const code=exportCode();download('projects-data.js',code,'text/javascript;charset=utf-8');note('Fichier projects-data.js téléchargé. Remplace-le dans dist. '+(new Blob([code]).size>25*MiB?'Utilise GitHub Desktop ou Git pour l’envoyer. ':'')+'Aucun brouillon n’est inclus.');});
+window.addEventListener('beforeunload',e=>{if(dirty||(!db&&items.length)){e.preventDefault();e.returnValue='';}});
+(async()=>{busy=true;try{db=await database();const loaded=await read();if(loaded)items=checked(loaded);try{linkedSite=await read('linkedSite')||null;}catch{linkedSite=null;}}catch{db=null;note('Stockage local indisponible. Télécharge une sauvegarde JSON avant de fermer.',true);}finally{busy=false;renderList();siteStatus();if(localEditor)try{const state=await siteRequest();q('#restoreLocal').hidden=!state.restoreAvailable||items.length>0;}catch{}}})();
+</script>
+</body></html>
