@@ -5,15 +5,94 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#08000e">
   <meta name="description" content="Le bureau créatif de Gabriel Coutisson. Portfolio interactif : graphisme, image et création numérique.">
-  <title>Gabriel Coutisson — Portfolio</title>
+  <title>beanskiller — Gabriel Coutisson</title>
   <link rel="icon" href="assets/logo.png">
   <link rel="preload" as="image" href="assets/wallpaper.webp">
-  <link rel="stylesheet" href="styles.css?v=emblem-local">
+  <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="macos-shell.css">
   <link rel="stylesheet" href="phone.css" media="(max-width: 700px), (pointer: coarse) and (max-height: 520px)">
 </head>
 <body>
   <svg class="svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="folder-back" x2="0" y2="1">
+        <stop stop-color="#69c7ff"/><stop offset="1" stop-color="#1871c4"/>
+      </linearGradient>
+      <linearGradient id="folder-face" x2="0" y2="1">
+        <stop stop-color="#9ae2ff"/><stop offset=".08" stop-color="#82d8ff"/>
+        <stop offset="1" stop-color="#38a0ed"/>
+      </linearGradient>
+      <linearGradient id="paper" x2="0" y2="1">
+        <stop stop-color="#fff"/><stop offset="1" stop-color="#e7e8eb"/>
+      </linearGradient>
+      <linearGradient id="finder-left" x2="0" y2="1">
+        <stop stop-color="#59cbff"/><stop offset=".65" stop-color="#1684f7"/><stop offset="1" stop-color="#0969e5"/>
+      </linearGradient>
+      <linearGradient id="finder-right" x2="0" y2="1">
+        <stop stop-color="#fff"/><stop offset="1" stop-color="#cfebff"/>
+      </linearGradient>
+      <linearGradient id="leather" x2=".8" y2="1">
+        <stop stop-color="#e5c199"/><stop offset="1" stop-color="#ad7950"/>
+      </linearGradient>
+    </defs>
+    <symbol id="folder-art" viewBox="0 0 80 72" stroke="none">
+      <path d="M3 12Q3 7 8 7H29Q32 7 34 9L38 13Q40 15 43 15H72Q77 15 77 20V59Q77 65 71 65H9Q3 65 3 59Z" fill="url(#folder-back)" stroke="#4595d7" stroke-width=".8"/>
+      <path d="M4 13Q4 8 9 8H29Q32 8 34 10L38 14Q40 16 43 16H72Q76 16 76 20" fill="none" stroke="#bcefff" stroke-width=".9"/>
+      <rect x="5" y="19" width="70" height="42" rx="3" fill="#e1f3fc"/>
+      <rect x="3" y="21" width="74" height="44" rx="5" fill="#2181da"/>
+      <rect x="3" y="22" width="74" height="42" rx="5" fill="url(#folder-face)"/>
+      <path d="M4 27Q4 22.5 9 22.5H71Q76 22.5 76 27" fill="none" stroke="#c3f4ff" stroke-width="1"/>
+    </symbol>
+    <symbol id="document-art" viewBox="0 0 80 72" stroke="none">
+      <path d="M18 2H52L66 16V67Q66 70 63 70H18Q15 70 15 67V5Q15 2 18 2" fill="url(#paper)" stroke="#c6c7cb" stroke-width=".9"/>
+      <path fill="#bcbec4" d="M51 2v13q0 3 3 3h12L52 2Z"/>
+      <path fill="#f3f5f8" d="M52 2v11q0 3 3 3h11Z"/>
+      <path d="M22 13H40M22 16H36" stroke="#494a4d" stroke-width="1.7"/>
+      <path d="M22 23H59M22 26H57M22 29H59M22 32H56M22 35H43M22 41H58M22 44H60M22 47H51M22 50H59M22 53H55M22 56H37" stroke="#94969a" stroke-width="1.1"/>
+    </symbol>
+    <symbol id="contact-art" viewBox="0 0 80 72" stroke="none">
+      <rect x="9" y="5" width="62" height="62" rx="14" fill="#e0b48d"/>
+      <rect x="10" y="6" width="60" height="60" rx="13" fill="url(#leather)"/>
+      <path d="M55 8H62Q69 10 69 20V22H55Z" fill="#f36748"/>
+      <path d="M55 22H69V36H55Z" fill="#5ec25d"/>
+      <path d="M55 36H69V50H55Z" fill="#37a6ee"/>
+      <path d="M55 50H69V52Q69 63 60 64H55Z" fill="#f9bf40"/>
+      <rect x="10" y="6" width="50" height="60" rx="12" fill="url(#leather)"/>
+      <path d="M59 16V56" stroke="#885b3d" stroke-width=".9"/>
+      <g fill="#85593c">
+        <circle cx="35" cy="27" r="9"/><path d="M19 51C19 34 51 34 51 51Q51 54 48 54H22Q19 54 19 51"/>
+      </g>
+    </symbol>
+    <symbol id="finder-art" viewBox="0 0 64 64" stroke="none">
+      <path d="M32 1C48 1 54 1 59 6S63 17 63 32 64 53 59 58 48 63 32 63 11 63 6 58 1 48 1 32 1 11 6 6 16 1 32 1Z" fill="url(#finder-left)"/>
+      <path d="M38 1C49 1 54 1 59 6S63 17 63 32 64 53 59 58Q54 63 42 63C37 56 35 46 36 35H26Q27 18 38 1Z" fill="url(#finder-right)"/>
+      <path d="M18 17V24M47 17V24M11 41Q31 54 53 41" fill="none" stroke="#122949" stroke-width="2.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="figma-art" viewBox="0 0 64 64" stroke="none">
+      <rect x="5" y="5" width="54" height="54" rx="13" fill="#26262a"/>
+      <path d="M32 11H25a7 7 0 0 0 0 14h7" fill="#f24e1e"/>
+      <path d="M32 11H39a7 7 0 0 1 0 14h-7" fill="#ff7262"/>
+      <path d="M32 25H25a7 7 0 0 0 0 14h7" fill="#a259ff"/>
+      <circle cx="39" cy="32" r="7" fill="#1abcfe"/>
+      <path d="M32 39H25a7 7 0 1 0 7 7" fill="#0acf83"/>
+    </symbol>
+    <symbol id="blender-art" viewBox="0 0 64 64" stroke="none">
+      <rect x="5" y="5" width="54" height="54" rx="13" fill="url(#paper)"/>
+      <path d="M16 25H35L28 18Q27 14 31 15L48 26C62 38 47 54 31 49Q19 46 20 35L13 40Q9 41 11 36L24 29H16Q12 27 16 25Z" fill="#e97916"/>
+      <ellipse cx="36" cy="36" rx="11" ry="8.5" fill="#fff"/><ellipse cx="36" cy="36" rx="7.5" ry="6" fill="#156598"/>
+    </symbol>
+    <symbol id="other-art" viewBox="0 0 64 64" stroke="none">
+      <rect x="5" y="5" width="54" height="54" rx="13" fill="#55565b"/>
+      <rect x="16" y="16" width="14" height="14" rx="4" fill="#f99344"/><rect x="34" y="16" width="14" height="14" rx="4" fill="#5aafff"/>
+      <rect x="16" y="34" width="14" height="14" rx="4" fill="#82c957"/><rect x="34" y="34" width="14" height="14" rx="4" fill="#ee5e68"/>
+    </symbol>
+    <symbol id="grid-icon" viewBox="0 0 20 20">
+      <rect x="2" y="2" width="6" height="6" rx="1.5"/><rect x="12" y="2" width="6" height="6" rx="1.5"/>
+      <rect x="2" y="12" width="6" height="6" rx="1.5"/><rect x="12" y="12" width="6" height="6" rx="1.5"/>
+    </symbol>
+    <symbol id="list-icon" viewBox="0 0 20 20"><path d="M2 4H3M6 4H18M2 10H3M6 10H18M2 16H3M6 16H18"/></symbol>
+    <symbol id="back-icon" viewBox="0 0 20 20"><path d="M12.5 3.5 6 10l6.5 6.5"/></symbol>
+    <symbol id="mail-icon" viewBox="0 0 20 20"><rect x="1" y="3.5" width="18" height="13" rx="2.5"/><path d="m2 5 8 6 8-6"/></symbol>
     <symbol id="wifi-icon" viewBox="0 0 24 24"><path d="M2 8.5a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></symbol>
     <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
     <symbol id="user-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M5.5 18a7 7 0 0 1 13 0"/></symbol>
@@ -23,73 +102,95 @@
   <header class="menubar" aria-label="Barre du bureau">
     <nav class="nav-left" aria-label="Navigation principale">
       <button class="brand-icon" data-action="home" aria-label="Retour au bureau" title="Bureau"><img src="assets/emblem.svg" alt="" width="20" height="20"></button>
-      <button class="portfolio-name" data-action="home">My portfolio</button>
-      <button data-action="works" aria-haspopup="true" aria-expanded="false">Travaux</button>
-      <button data-action="contact" aria-haspopup="true" aria-expanded="false">Contact</button>
-      <button data-action="about" aria-haspopup="true" aria-expanded="false">Moi</button>
+      <button class="portfolio-name" data-action="home">beanskiller</button>
+      <button data-action="projects">Projets</button>
+      <button class="mac-menu" data-action="view" aria-expanded="false">Présentation</button>
+      <button class="mac-menu" data-action="windows" aria-expanded="false">Fenêtre</button>
+      <button data-action="contact" aria-expanded="false">Contact</button>
+      <button data-action="about" aria-expanded="false">À propos</button>
     </nav>
     <div class="nav-right">
-      <button id="wifi-button" class="status-button" data-action="wifi" aria-label="Wi-Fi" aria-haspopup="true" aria-expanded="false" aria-controls="wifi-panel"><svg><use href="#wifi-icon"/></svg></button>
-      <button class="status-button secondary-status" data-action="search" aria-label="Rechercher" aria-haspopup="true" aria-expanded="false"><svg><use href="#search-icon"/></svg></button>
-      <button class="status-button secondary-status" data-action="about" aria-label="Gabriel Coutisson" aria-haspopup="true" aria-expanded="false"><svg><use href="#user-icon"/></svg></button>
-      <button class="status-button secondary-status" data-action="controls" aria-label="Réglages du bureau" aria-haspopup="true" aria-expanded="false"><svg><use href="#controls-icon"/></svg></button>
+      <button id="wifi-button" class="status-button" data-action="wifi" aria-label="Wi-Fi" aria-expanded="false" aria-controls="wifi-panel"><svg><use href="#wifi-icon"/></svg></button>
+      <button class="status-button secondary-status" data-action="search" aria-label="Rechercher" aria-expanded="false"><svg><use href="#search-icon"/></svg></button>
+      <button class="status-button secondary-status" data-action="about" aria-label="Gabriel Coutisson" aria-expanded="false"><svg><use href="#user-icon"/></svg></button>
+      <button class="status-button secondary-status" data-action="controls" aria-label="Réglages du bureau" aria-expanded="false"><svg><use href="#controls-icon"/></svg></button>
       <time id="clock" aria-label="Date et heure"></time>
     </div>
   </header>
 
   <main id="desktop" aria-label="Bureau créatif de Gabriel Coutisson">
     <div class="wallpaper" aria-hidden="true"></div>
-    <div class="desktop-apps" aria-label="Applications créatives">
-      <button class="desktop-app app-indesign" data-app="indesign" aria-label="InDesign" title="InDesign"><img src="assets/indesign.svg" alt="" draggable="false"><span class="app-caption">InDesign</span></button>
-      <button class="desktop-app app-photoshop" data-app="photoshop" aria-label="Ouvrir Photoshop" title="Photoshop"><img src="assets/photoshop.svg" alt="" draggable="false"><span class="app-caption">Photoshop</span></button>
-      <button class="desktop-app app-premiere" data-app="premiere" aria-label="Premiere Pro" title="Premiere Pro"><img src="assets/premiere.svg" alt="" draggable="false"><span class="app-caption">Premiere Pro</span></button>
-      <button class="desktop-app app-aftereffects" data-app="aftereffects" aria-label="After Effects" title="After Effects"><img src="assets/aftereffects.svg" alt="" draggable="false"><span class="app-caption">After Effects</span></button>
-      <button class="desktop-app app-illustrator" data-app="illustrator" aria-label="Illustrator" title="Illustrator"><img src="assets/illustrator.svg" alt="" draggable="false"><span class="app-caption">Illustrator</span></button>
-      <button class="desktop-app app-touchdesigner" data-app="touchdesigner" aria-label="TouchDesigner" title="TouchDesigner"><img src="assets/touchdesigner.png" alt="" draggable="false"><span class="app-caption">TouchDesigner</span></button>
-    </div>
+    <nav class="desktop-apps" aria-label="Bureau">
+      <button class="project-shortcut desktop-app" data-action="projects">
+        <svg aria-hidden="true"><use href="#folder-art"/></svg><span>Projets</span>
+      </button>
+      <button class="desktop-app" data-action="about" aria-expanded="false">
+        <svg aria-hidden="true"><use href="#document-art"/></svg><span>À propos.txt</span>
+      </button>
+      <button class="desktop-app" data-action="contact" aria-expanded="false">
+        <svg aria-hidden="true"><use href="#contact-art"/></svg><span>Contact</span>
+      </button>
+    </nav>
+    <section id="projects-window" class="app-window projects-window" role="dialog" aria-modal="false" aria-labelledby="projects-title" tabindex="-1" hidden>
+      <div class="window-titlebar"><div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="close-projects" data-window-control="close" type="button" aria-label="Fermer les projets" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div>
+        <div class="history">
+          <button type="button" id="back" title="Dossier précédent" aria-label="Dossier précédent" disabled><svg><use href="#back-icon"/></svg></button>
+          <button type="button" id="forward" title="Dossier suivant" aria-label="Dossier suivant" disabled><svg><use href="#back-icon"/></svg></button>
+        </div>
+        <h2 id="projects-title" class="window-name">Projets</h2>
+      </div>
+      <div class="explorer-toolbar">
+        <div class="view-switch" role="group" aria-label="Présentation">
+          <button type="button" data-view="grid" aria-pressed="true" aria-label="Par icônes" title="Par icônes"><svg><use href="#grid-icon"/></svg></button>
+          <button type="button" data-view="list" aria-pressed="false" aria-label="Par liste" title="Par liste"><svg><use href="#list-icon"/></svg></button>
+        </div>
+        <button id="reset-filters" type="button" class="action" hidden>Tous</button>
+        <select id="software" aria-label="Logiciel"></select>
+        <select id="discipline" aria-label="Discipline" hidden></select>
+        <label class="finder-search">
+          <svg aria-hidden="true"><use href="#search-icon"/></svg>
+          <input type="search" id="find-project" aria-label="Rechercher un projet" placeholder="Rechercher" autocomplete="off">
+        </label>
+      </div>
+      <div class="explorer-body">
+        <aside class="explorer-sidebar" aria-label="Logiciels">
+          <h3>Logiciels</h3>
+          <nav id="project-folders" aria-label="Dossiers de logiciels"></nav>
+        </aside>
+        <div id="projects-list" role="region" aria-label="Galerie"></div>
+      </div>
+      <div id="projects-status" class="explorer-status" aria-live="polite"></div>
+    </section>
     <section id="workspace-window" class="app-window workspace-window" role="dialog" aria-modal="false" aria-labelledby="workspace-title" tabindex="-1" hidden>
       <div class="window-titlebar">
         <div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="workspace-close" data-window-control="close" type="button" aria-label="Fermer le plan de travail" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div>
         <h2 class="window-name" id="workspace-title">Plan de travail</h2>
       </div>
       <div class="workspace-toolbar">
-        <button id="workspace-all" type="button">Tous les travaux</button>
-        <span class="workspace-toolbar-icon" id="workspace-app-icon" aria-hidden="true"></span>
-        <h3 id="workspace-project-title">Aucun document ouvert</h3>
+        <button id="workspace-all" type="button"><svg aria-hidden="true"><use href="#back-icon"/></svg>Projets</button>
+        <button type="button" data-action="contact" aria-expanded="false"><svg aria-hidden="true"><use href="#mail-icon"/></svg>Contact</button>
       </div>
       <div class="workspace-body">
-        <aside class="workspace-library" aria-labelledby="workspace-list-label">
-          <h3 class="workspace-panel-title" id="workspace-list-label">Documents</h3>
-          <div id="workspace-projects"></div>
-        </aside>
-        <section class="workspace-main" id="workspace-main" aria-labelledby="workspace-stage-label">
-          <div class="workspace-monitor-bar">
-            <h4 id="workspace-stage-label">Plan de travail</h4>
+        <section class="workspace-main" id="workspace-main" aria-label="Médias du projet">
+          <div id="workspace-stage" class="workspace-stage"></div>
+          <div class="media-controls">
+            <div id="workspace-media" class="workspace-media" role="group" aria-label="Médias du projet" hidden></div>
             <button type="button" id="workspace-zoom" aria-pressed="false" hidden>Taille réelle</button>
           </div>
-          <div id="workspace-stage" class="workspace-stage"></div>
-          <div id="workspace-media" class="workspace-media" aria-label="Médias du projet" hidden></div>
         </section>
-        <aside class="workspace-inspector" aria-label="Infos du projet">
-          <h3 class="workspace-panel-title">Infos du projet</h3>
-          <div id="workspace-properties"></div>
+        <aside class="workspace-inspector" aria-labelledby="workspace-project-title">
+          <div id="workspace-properties">
+            <p id="project-kicker"></p>
+            <h3 id="workspace-project-title"></h3>
+            <div id="project-details"></div>
+          </div>
         </aside>
       </div>
       <footer class="workspace-footer">
-        <button type="button" id="workspace-prev">Précédent</button>
+        <button type="button" id="workspace-prev"><svg aria-hidden="true"><use href="#back-icon"/></svg>Précédent</button>
         <span id="workspace-count" aria-live="polite"></span>
-        <button type="button" id="workspace-next">Suivant</button>
+        <button type="button" id="workspace-next">Suivant<svg aria-hidden="true"><use href="#back-icon"/></svg></button>
       </footer>
-    </section>
-    <section id="projects-window" class="app-window projects-window" role="dialog" aria-modal="false" aria-labelledby="projects-title" tabindex="-1" hidden>
-      <div class="window-titlebar"><div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="close-projects" data-window-control="close" type="button" aria-label="Fermer les projets" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div><h2 id="projects-title" class="window-name">Travaux</h2></div>
-      <div class="explorer-toolbar"><span class="folder-icon" aria-hidden="true"></span><span id="project-location">Bureau / Travaux</span></div>
-      <div class="explorer-body">
-        <aside class="explorer-sidebar" aria-label="Logiciels"><div class="explorer-column-title">Dossiers</div><nav id="project-folders" aria-label="Dossiers de logiciels"></nav></aside>
-        <section class="explorer-list" aria-label="Fichiers du dossier"><div class="explorer-column-title explorer-list-header"><span>Nom</span><span>Année</span></div><div id="projects-list"></div></section>
-        <section id="project-preview" class="explorer-preview" aria-label="Aperçu du projet"></section>
-      </div>
-      <div id="projects-status" class="explorer-status" aria-live="polite"></div>
     </section>
     <nav id="desktop-dock" class="desktop-dock" aria-label="Dock"></nav>
   </main>
@@ -102,11 +203,11 @@
     </div>
     <div class="separator"></div><button class="wifi-settings" id="wifi-settings">Réglages Wi-fi…</button>
   </section>
-  <section id="info-panel" class="popover info-panel" aria-label="Menu du bureau" hidden></section>
+  <section id="info-panel" tabindex="-1" class="popover info-panel" aria-label="Menu du bureau" hidden></section>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
-  <script src="projects-data.js"></script>
-  <script src="window-manager.js?v=phone"></script>
-  <script src="app.js?v=phone"></script>
-  <script src="wallpaper-motion.js?v=emblem-local"></script>
+  <script defer src="projects-data.js"></script>
+  <script defer src="window-manager.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="wallpaper-motion.js"></script>
 </body>
 </html>

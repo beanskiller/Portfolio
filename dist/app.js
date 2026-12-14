@@ -38,22 +38,41 @@
     $('#wifi-panel').hidden = true; $('#info-panel').hidden = true;
     $$('[data-action][aria-expanded]').forEach(b => b.setAttribute('aria-expanded','false'));
     state.panel = null;
-    if (restoreFocus) state.opener?.focus();
+    if (restoreFocus) focusBack(state.opener, $('[data-action="contact"]'));
   }
   function showPanel(name, button) {
-    if (state.panel === name) { closePanels(); return; }
+    if (state.panel === name) { closePanels(true); return; }
     closePanels(); state.panel = name; state.opener = button;
     button.setAttribute('aria-expanded','true');
-    if (name === 'wifi') { $('#wifi-panel').hidden = false; return; }
+    if (name === 'contact') pauseVideos();
+    if (name === 'wifi') { $('#wifi-panel').hidden = false; $('#wifi-switch').focus(); return; }
     const panel = $('#info-panel'); panel.hidden = false;
+    panel.scrollTop = 0;
     const rect = button.getBoundingClientRect();
     panel.style.left = `${Math.max(8,Math.min(rect.left,innerWidth-288))}px`;
-    if (name === 'works') {
-      panel.innerHTML = `<h2>Travaux</h2><button class="menu-item" data-action="projects">Tous les projets</button>${appKeys.map(menuApp).join('')}`;
+    panel.dataset.panel = name;
+    if (name === 'view') {
+      panel.innerHTML = '<button class="menu-item" data-layout="grid">Par icônes</button><button class="menu-item" data-layout="list">Par liste</button>';
+      for (const b of panel.children) {
+        b.setAttribute('aria-pressed',String(b.dataset.layout === layout));
+        b.onclick = () => { openProjects(button); setView(b.dataset.layout); };
+      }
+    } else if (name === 'windows') {
+      panel.innerHTML = '<button class="menu-item" data-action="home">Afficher le bureau</button><div class="separator"></div><button class="menu-item" data-action="projects">Projets</button>';
+      if (shown(workspace)) {
+        const item = element('button',current.entry.project.title,'menu-item');
+        item.onclick = () => show(workspace,button);
+        panel.append(item);
+      }
+      for (const key of savedApps.keys()) {
+        const item = element('button',names[key],'menu-item');
+        item.dataset.app = key;
+        panel.append(item);
+      }
     } else if (name === 'about') {
-      panel.innerHTML = '<h2>Gabriel Coutisson</h2><p>Bienvenue sur mon bureau créatif.</p><p>Graphisme, image et création numérique.</p>';
+      panel.innerHTML = '<h2>Gabriel Coutisson</h2><p>Graphisme, identité visuelle, motion design, 3D et création interactive.</p><button class="menu-item" data-action="projects">Voir les projets →</button>';
     } else if (name === 'contact') {
-      panel.innerHTML = '<h2>Contact</h2><p>Les coordonnées seront ajoutées prochainement.</p>';
+      panel.innerHTML = '<h2>Gabriel Coutisson</h2><a class="project-link" href="https://github.com/beanskiller" target="_blank" rel="noopener noreferrer">GitHub · @beanskiller ↗</a>';
     } else if (name === 'search') {
       panel.innerHTML = '<label class="sr-only" for="app-search">Rechercher une application</label><input id="app-search" type="search" placeholder="Rechercher une application…" autocomplete="off"><div class="search-results"></div>';
       $('#app-search').addEventListener('input',renderSearch); renderSearch(); $('#app-search').focus();
@@ -62,6 +81,7 @@
     } else if (name === 'controls') {
       panel.innerHTML = '<h2>Bureau</h2><button class="menu-item" data-action="home">Retour au bureau</button><button class="menu-item" data-action="reset">Réinitialiser les fenêtres</button>';
     }
+    if (name !== 'search') (panel.querySelector('a,button')||panel).focus({preventScroll:true});
   }
   function renderSearch() {
     const input = $('#app-search'); if (!input) return;
@@ -71,11 +91,10 @@
   }
   const projectsWindow = $('#projects-window');
   const projects = Array.isArray(globalThis.PORTFOLIO_PROJECTS)
-    ? globalThis.PORTFOLIO_PROJECTS.filter(p => p && typeof p.title === 'string') : [];
-  const entries = projects.map((project,index)=>({project,index,app:projectApp(project)}));
+    ? globalThis.PORTFOLIO_PROJECTS.filter(p => p && p.visible !== false && typeof p.title === 'string') : [];
+  const entries = projects.map((project,index)=>({project,index,app:projectApp(project),media:projectMedia(project)}));
   const appKeys = Object.keys(names).filter(key=>desktopApps.has(key)||entries.some(e=>e.app===key));
   let folder = 'all';
-  let selected = -1;
   const element = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -86,44 +105,181 @@
     const icon = iconPath(key);
     return `<button class="menu-item" data-app="${key}">${icon?`<img alt="" src="${icon}">`:''}<span>${names[key]}</span></button>`;
   };
+  function artwork(id, className) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg');
+    const use = document.createElementNS(ns,'use');
+    use.setAttribute('href','#'+id+'-art');
+    svg.setAttribute('class', className);
+    svg.setAttribute('aria-hidden','true');
+    svg.append(use);
+    return svg;
+  }
   function icon(key) {
+    if (key === 'all') return artwork('folder','folder-icon');
     const src = iconPath(key);
-    if (!src) return element('span','',key==='all'?'folder-icon':'file-icon');
+    if (!src) return artwork(key,'explorer-app-icon');
     const img=element('img','','explorer-app-icon');img.src=src;img.alt='';return img;
   }
   function button(text, cls, click) {
     const b=element('button',text,cls);b.type='button';b.addEventListener('click',click);return b;
   }
-  function renderFolders() {
-    const nav=$('#project-folders');
-    nav.replaceChildren();
-    for(const key of ['all', ...appKeys]) {
-      const b=button('', 'folder-button',()=>{
-        navigateFolder(key);
-        nav.querySelector('[aria-current="true"]')?.focus();
-      });
-      b.append(icon(key),element('span',key==='all'?'Tous les projets':names[key]));
-      if(folder===key)b.setAttribute('aria-current','true');
-      nav.append(b);
+  const gallery = $('#projects-list');
+  const workspace = $('#workspace-window');
+  const stage = $('#workspace-stage');
+  const wm = window.PortfolioWindows;
+  const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)');
+  const dockButtons = new Map(), savedApps = new Map();
+  const backTo = new Map();
+  let active = null, current = null, medium = 0, trueSize = false;
+
+
+  const search = $('#find-project');
+  const locations = [];
+  let cursor = -1, layout = 'grid';
+  function setView(mode) {
+    layout = mode;
+    gallery.classList.toggle('list-view', mode === 'list');
+    for (const b of document.querySelectorAll('[data-view]')) {
+      b.setAttribute('aria-pressed', String(mode === b.dataset.view));
     }
   }
-  function renderDetails(pane,entry,showApplication=true) {
-    const p=entry.project;
-    const details=element('dl','','preview-details');
-    const fields=[['Application',showApplication?names[entry.app]:''],['Catégorie',p.category],['Année',p.year],['Rôle',p.role],['Outils',p.tools]];
-    for(const [label,value] of fields){
-      if(!value)continue;
-      const row=element('div');row.append(element('dt',label),element('dd',value));details.append(row);
-    }
-    if(details.children.length)pane.append(details);
-    if(p.description)pane.append(element('p',p.description,'project-description'));
-    try{
-      const link=new URL(p.link);
-      if(['http:','https:'].includes(link.protocol)&&!link.username&&!link.password){
-        const a=element('a','Voir le lien du projet','project-link');
-        a.href=link.href;a.target='_blank';a.rel='noopener noreferrer';pane.append(a);
+  function visit(index) {
+    if (!locations[index]) return;
+    locations[cursor].top = gallery.scrollTop;
+    cursor = index;
+    const {key, category, query, top} = locations[index];
+    filter(key, category, query, false);
+    gallery.scrollTop = top;
+  }
+  function filters() {
+    $('#back').onclick = () => visit(cursor - 1);
+    $('#forward').onclick = () => visit(cursor + 1);
+    for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view);
+    search.oninput = () => {
+      locations[cursor].query = search.value;
+      filter(folder, $('#discipline').value, search.value, false);
+    };
+    search.onkeydown = event => {
+      if (event.key === 'Escape' && search.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        search.value = '';
+        search.oninput();
       }
-    }catch{}
+    };
+    const software = $('#software'), categories = $('#discipline');
+    for (const key of ['all', ...appKeys]) {
+      const label = key === 'all' ? 'Tous' : names[key];
+      const b = button('', 'folder-button', () => filter(key, ''));
+      b.dataset.folder = key;
+      b.append(icon(key), element('span', key === 'all' ? 'Tous les projets' : label));
+      $('#project-folders').append(b);
+      software.add(new Option(key === 'all' ? 'Logiciel' : label, key));
+    }
+    const values = [...new Set(entries.map(e => e.project.category).filter(Boolean))];
+    categories.add(new Option('Discipline', ''));
+    for (const value of values) categories.add(new Option(value, value));
+    categories.hidden = values.length < 2;
+    $('#reset-filters').onclick = () => {
+      filter('all', '');
+      (compact.matches ? software : $('#project-folders button')).focus();
+    };
+    software.onchange = () => filter(software.value, '');
+    categories.onchange = () => filter(folder, categories.value, search.value);
+  }
+
+  function filter(key, category, query = '', record = true) {
+    const last = locations[cursor];
+    if (record && (!last || key !== last.key || category !== last.category || query !== last.query)) {
+      if (last) last.top = gallery.scrollTop;
+      locations.splice(++cursor, Infinity, {key, category, query, top:0});
+    }
+    $('#back').disabled = cursor <= 0;
+    $('#forward').disabled = cursor >= locations.length - 1;
+    if (search.value !== query) search.value = query;
+    const term = normalizeApps(query.trim());
+    $('#projects-title').textContent = key === 'all' ? 'Projets' : names[key];
+    folder = key;
+    $('#software').value = key;
+    $('#discipline').value = category;
+    $('#reset-filters').hidden = key === 'all' && !category && !term;
+    for (const b of $('#project-folders').children) {
+      b.setAttribute('aria-current', String(b.dataset.folder === key));
+    }
+    const visible = entries.filter(e => (key === 'all' || e.app === key) &&
+      (!category || e.project.category === category) && (!term ||
+      [e.project.title,e.project.tools,e.project.category,e.project.year,names[e.app]].some(value => normalizeApps(value).includes(term))));
+    observer.disconnect(); pending.clear();
+    gallery.replaceChildren();
+    for (const entry of visible) {
+      const { project: p, app, index, media } = entry;
+      const card = button('', 'project-card', () => openEntry(entry, visible, card));
+      card.dataset.index = index;
+      card.title = p.title;
+      const cover = element('span', '', 'card-cover');
+      const first = media[0], poster = media.find(m => m.type.startsWith('image/'));
+      if (poster) {
+        const img = viewer(poster, p.title, true);
+        img.alt = '';
+        cover.append(img);
+      } else {
+        cover.append(icon(app));
+        if (first) watchPoster(cover, first);
+      }
+      if (first?.type.startsWith('video/')) cover.append(element('span', '▶ Vidéo', 'film'));
+      const format = first && (first.type.startsWith('video/') ? 'Vidéo' : 'Image');
+      const label = p.category || (app === 'other' ? format : names[app]);
+      card.append(cover, element('strong', p.title), element('span', [label, p.year].filter(Boolean).join(' · '), 'caption'));
+      gallery.append(card);
+    }
+    $('#projects-status').textContent = [visible.length + (visible.length === 1 ? ' projet' : ' projets'),
+      key === 'all' ? '' : names[key], category].filter(Boolean).join('  ·  ');
+    if (!visible.length) {
+      const empty = element('div', '', 'empty-gallery');
+      empty.append(icon('all'), element('h3', entries.length ? 'Aucun résultat' : 'Ce dossier est vide'));
+      if (entries.length) empty.append(button('Voir tous les projets', 'action', () => {
+        filter('all', '');
+        gallery.querySelector('button').focus();
+      }));
+      else empty.append(element('p', 'Les projets de Gabriel Coutisson apparaîtront ici.'),
+        button('Contact', 'action', e => { e.stopPropagation(); showPanel('contact', e.currentTarget); }));
+      gallery.append(empty);
+    }
+    gallery.scrollTop = 0;
+  }
+
+  function renderDetails(entry) {
+    const pane = $('#project-details'), p = entry.project;
+    $('#project-kicker').textContent = [p.category, p.year].filter(Boolean).join('  ·  ');
+    $('#workspace-project-title').textContent = p.title;
+    pane.replaceChildren();
+    if (p.role) {
+      const role = element('p', '', 'role');
+      role.append(element('strong', 'Mon rôle'), document.createTextNode(p.role));
+      pane.append(role);
+    }
+    if (p.description) {
+      // Keep the author's exact words, including paragraphs, even in long case studies.
+      const split = p.description.search(/\n|(?<=[.!?])\s/);
+      const cut = p.description.length > 300 && split > 0 ? split : p.description.length;
+      pane.append(element('p', p.description.slice(0, cut), 'project-description'));
+      if (cut < p.description.length) pane.append(element('p', p.description.slice(cut).trimStart(), 'project-description more'));
+    }
+    if (p.tools) {
+      const tools = element('p', '', 'tools');
+      tools.append(element('strong', 'Outils'), document.createTextNode(p.tools));
+      pane.append(tools);
+    }
+    try {
+      const link = new URL(p.link);
+      if (['http:', 'https:'].includes(link.protocol) && !link.username && !link.password) {
+        const a = element('a', 'Voir le projet ↗', 'project-link');
+        a.href = link.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; pane.append(a);
+      }
+    } catch {}
+    $('#workspace-properties').scrollTop = 0;
+    $('.workspace-body').scrollTop = 0;
   }
   function projectMedia(p) {
     return (Array.isArray(p.media)?p.media:[]).filter(m=>m&&typeof m.data==='string'&&typeof m.type==='string'&&
@@ -135,6 +291,10 @@
     const visual=element(video?'video':'img');
     if(!video){
       visual.alt=m.alt||title;if(lazy)visual.loading='lazy';visual.decoding='async';
+      visual.addEventListener('error', () => {
+        if (lazy) visual.replaceWith(icon('other'));
+        else visual.replaceWith(element('p','Image indisponible.','workspace-media-error'));
+      }, {once:true});
       visual.src=m.data;return visual;
     }
     visual.controls=true;visual.playsInline=true;visual.preload='metadata';
@@ -162,7 +322,7 @@
     });
     return visual;
   }
-  function pauseVideos(where){where.querySelectorAll('video').forEach(v=>v.pause());}
+  function pauseVideos() { stage.querySelector('video')?.pause(); }
   function clearMedia(where){
     where.querySelectorAll('video').forEach(v=>{
       const source=videoSources.get(v);
@@ -173,270 +333,286 @@
     });
     where.replaceChildren();
   }
-  function renderPreview(entry) {
-    const pane=$('#project-preview');
-    clearMedia(pane);
-    if(!entry) {
-      pane.append(element('p','Aucun projet dans ce dossier.','explorer-empty'));
-      return;
+
+  // One silent decoder at a time, only for visible cards without a still.
+  const posters = new WeakMap(), pending = new Map();
+  let decoding = false;
+  const observer = new IntersectionObserver(records => {
+    for (const {target, isIntersecting} of records) {
+      if (isIntersecting) pending.set(target, target.movie);
+      else pending.delete(target);
     }
-    const p=entry.project,visuals=element('div','','project-visuals');
-    pane.append(element('h3',p.title,'preview-title'));
-    for(const m of projectMedia(p))visuals.append(viewer(m,p.title,true));
-    if(visuals.children.length)pane.append(visuals);
-    renderDetails(pane,entry);
-    pane.scrollTop=0;
-    if(compact.matches) $('.explorer-body').scrollTop=0;
+    nextPoster();
+  });
+  function watchPoster(cover, movie) {
+    cover.movie = movie;
+    observer.observe(cover);
   }
-  function renderFiles() {
-    const list=$('#projects-list');
-    const visible=folder==='all'?entries:entries.filter(e=>e.app===folder);
-    if(!visible.some(e=>e.index===selected))selected=visible[0]?.index??-1;
-    list.replaceChildren();
-    for(const entry of visible){
-      const b=button('', 'explorer-file',()=>{
-        selected=entry.index;
-        for(const row of list.children)row.setAttribute('aria-pressed',String(row===b));
-        renderPreview(entry);
-        $('#projects-status').textContent=visible.length+(visible.length===1?' projet':' projets')+' · '+entry.project.title;
-      });
-      const caption=element('span',entry.project.title,'file-name');
-      b.append(icon(entry.app),caption,element('span',entry.project.year||'','file-year'));
-      b.setAttribute('aria-pressed',String(entry.index===selected));
-      list.append(b);
-    }
-    const current=visible.find(e=>e.index===selected);
-    renderPreview(current);
-    $('#projects-status').textContent=visible.length+(visible.length===1?' projet':' projets')+(current?' · '+current.project.title:'');
+  async function nextPoster() {
+    if (decoding || active !== projectsWindow || document.hidden) return;
+    const job = pending.entries().next().value;
+    if (!job) return;
+    const [cover, movie] = job;
+    pending.delete(cover);
+    observer.unobserve(cover);
+    decoding = true;
+    try {
+      if (!cover.isConnected) return;
+      if (!posters.has(movie)) {
+        const host = element('div'), video = viewer(movie, '');
+        host.append(video);
+        video.muted = true;
+        video.preload = 'auto';
+        try {
+          await new Promise((resolve, reject) => {
+            const timeout = setTimeout(reject, 5000);
+            video.onloadeddata = () => { clearTimeout(timeout); resolve(); };
+            video.onerror = () => { clearTimeout(timeout); reject(); };
+          });
+          const canvas = element('canvas');
+          const scale = 480 / Math.max(video.videoWidth, video.videoHeight);
+          canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+          canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          posters.set(movie, canvas.toDataURL('image/jpeg', 0.8));
+        } finally { clearMedia(host); }
+      }
+      const img = element('img', '', 'poster');
+      img.alt = ''; img.src = posters.get(movie);
+      cover.firstChild.replaceWith(img);
+    } catch { /* The software icon and video label remain available. */ }
+    finally { decoding = false; setTimeout(nextPoster, 0); }
   }
-  function navigateFolder(key,selectedIndex=-1) {
-    folder=key;
-    selected=selectedIndex;
-    $('#projects-title').textContent=key==='all'?'Travaux':names[key]+' — Travaux';
-    $('#project-location').textContent=key==='all'?'Bureau / Travaux':'Bureau / Travaux / '+names[key];
-    renderFolders();
-    renderFiles();
-    $('#projects-list').scrollTop=0;
-  }
-  const macWindows = window.PortfolioWindows;
-  const dockButtons = new Map(), workspaceMemory = new Map();
-  let galleryMemory=null;
-  function locationButton(key){return dockButtons.get(key)||dockButtons.get('works');}
-  function updateDock(){
-    for(const [key,b] of dockButtons){
-      const showing=key==='works'
-        ? !projectsWindow.hidden&&!projectsWindow.classList.contains('window-leaving')
-        : !workspace.hidden&&!workspace.classList.contains('window-leaving')&&activeApp===key;
-      const minimized=key==='works'?!!galleryMemory:workspaceMemory.has(key);
-      const label=key==='works'?'Travaux':names[key];
-      b.classList.toggle('dock-running',showing||minimized);
-      b.classList.toggle('dock-active',showing);
-      b.setAttribute('aria-label',label+' (Dock)');
-    }
-  }
-  function installDock(){
-    for(const key of ['works',...appKeys]){
-      const label=key==='works'?'Travaux':names[key];
-      const b=button('','dock-item',()=>key==='works'?openProjects(b):openApp(key,b));
-      b.title=label;b.append(icon(key==='works'?'all':key),element('span',label,'dock-label'));
-      dockButtons.set(key,b);$('#desktop-dock').append(b);
-    }
-    $('#desktop-dock').style.setProperty('--dock-count',String(dockButtons.size));
-    updateDock();
-  }
-  function focusBack(element,fallback){
-    const anchored=element?.isConnected&&!element.closest('[hidden]')?element:fallback;
-    anchored?.focus({preventScroll:true});
-  }
-  function openProjects(opener,key='all'){
-    if(!projectsWindow.hidden&&!projectsWindow.classList.contains('window-leaving')){
-      closePanels();projectsWindow.focus({preventScroll:true});return;
-    }
-    state.projectsOpener=opener?.closest('.popover')?state.opener:opener;
-    closePanels();
-    if(workspace.classList.contains("window-leaving")){macWindows.hideNow(workspace);clearMedia($("#workspace-stage"));}
-    else parkWorkspace(false);
-    const saved=galleryMemory;galleryMemory=null;
-    navigateFolder(saved?.folder||key,saved?.selected);
-    macWindows.show(projectsWindow,opener?.closest('.popover')?locationButton('works'):opener,saved?.frame);
-    announce($('#projects-title').textContent);updateDock();
-  }
-  function hideProjects(restoreFocus=false,park=false,animate=true){
-    if(projectsWindow.hidden)return;
-    const target=locationButton('works'),origin=state.projectsOpener;
-    galleryMemory=park?{folder,selected,frame:macWindows.geometry(projectsWindow)}:null;
-    const pane=$('#project-preview');
-    pauseVideos(pane);
-    const finish=()=>{clearMedia(pane);if(restoreFocus)focusBack(park?target:origin,target);updateDock();};
-    if(animate){macWindows.hide(projectsWindow,{target,minimize:park,done:finish});updateDock();}
-    else{macWindows.hideNow(projectsWindow);finish();}
-  }
-  const workspace = $('#workspace-window');
-  const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)');
-  const workspaceProfiles = {
-    photoshop: {stage:'Plan de travail',list:'Documents',mode:'canvas'},
-    illustrator: {stage:'Plan de travail',list:'Planches',mode:'canvas'},
-    indesign: {stage:'Planche',list:'Publications',mode:'layout'},
-    aftereffects: {stage:'Composition',list:'Compositions',mode:'motion'},
-    premiere: {stage:'Moniteur du programme',list:'Séquences',mode:'motion'},
-    touchdesigner: {stage:'Sortie vidéo',list:'Patches',mode:'node'},
-    blender: {stage:'Rendu',list:'Scènes',mode:'render'},
-    figma: {stage:'Frame',list:'Maquettes',mode:'layout'},
-    other: {stage:'Aperçu',list:'Projets',mode:'canvas'}
-  };
-  let activeApp = 'photoshop';
-  let activeProjects = [];
-  let activeProject = -1;
-  let activeMedium = 0;
-  let trueSize = false;
-  function showWorkspaceMedia() {
-    const stage=$('#workspace-stage'),entry=activeProjects[activeProject],zoom=$('#workspace-zoom');
+
+  function showMedia() {
     clearMedia(stage);
-    const m=entry&&projectMedia(entry.project)[activeMedium];
-    const image=!!m&&m.type.startsWith('image/');
-    zoom.hidden=!image;
-    zoom.textContent=trueSize&&image?'Adapter à la fenêtre':'Taille réelle';
-    zoom.setAttribute('aria-pressed',String(trueSize&&image));
-    stage.classList.toggle('actual-size',trueSize&&image);
-    stage.scrollTop=0;stage.scrollLeft=0;
-    if(m){
-      const frame=element('div','','workspace-artwork'+(image?' artwork-image':''));
-      const visual=viewer(m,entry.project.title);
-      frame.append(visual);stage.append(frame);
-      if(visual.tagName==='VIDEO'){
-        const poster=projectMedia(entry.project).find(item=>item.type.startsWith('image/'));
-        if(poster)visual.poster=poster.data;
-        visual.preload='auto';
-        const pending=element('span','Préparation de la vidéo…','workspace-loading');
-        pending.setAttribute('role','status');
-        frame.append(pending);
-        const ready=()=>pending.remove();
-        visual.addEventListener('loadedmetadata',ready,{once:true});
-        visual.addEventListener('error',()=>{
-          if(visual.hidden)ready();
+    const {media, project, app} = current.entry;
+    const m = media[medium], isImage = !!m?.type.startsWith('image/');
+    $('#workspace-zoom').hidden = !isImage;
+    setZoom(isImage && trueSize);
+    stage.scrollTop = stage.scrollLeft = 0;
+    if (m) {
+      const frame = element('div', '', 'workspace-artwork' + (isImage ? ' artwork-image' : ''));
+      const visual = viewer(m, project.title);
+      frame.append(visual);
+      stage.append(frame);
+      if (!isImage) {
+        const poster = posters.get(m) || media.find(item => item.type.startsWith('image/'))?.data;
+        if (poster) visual.poster = poster;
+        else visual.preload = 'auto';
+        visual.addEventListener('play', () => {
+          if (active !== workspace || document.hidden || !visual.isConnected) visual.pause();
         });
       }
-    }else{
-      const empty=element('div','','workspace-stage-empty');
-      empty.append(icon(activeApp),element('p',entry?'Ce projet n’a pas de média à prévisualiser.':'Aucun projet dans ce logiciel.'));
+    } else {
+      const empty = element('div', '', 'workspace-stage-empty');
+      empty.append(icon(app), element('p', 'Aucun média pour cette fiche.'));
       stage.append(empty);
     }
-    for(const b of $('#workspace-media').children)b.setAttribute('aria-pressed',String(Number(b.dataset.medium)===activeMedium));
+    for (const [i,b] of [...$('#workspace-media').children].entries()) b.setAttribute('aria-pressed', String(i === medium));
   }
-  function selectWorkspaceProject(i,fromList=false) {
-    if(i<0||i>=activeProjects.length)return;
-    activeProject=i;activeMedium=0;trueSize=false;
-    renderWorkspaceProject();
-    if(compact.matches) $('.workspace-body').scrollTop=0;
-    if(fromList)$('#workspace-projects').querySelector('[aria-pressed="true"]')?.focus();
-    else $('#workspace-projects').querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  function setZoom(value) {
+    trueSize = value;
+    stage.classList.toggle('actual-size', value);
+    $('#workspace-zoom').textContent = value ? 'Adapter' : 'Taille réelle';
+    $('#workspace-zoom').setAttribute('aria-pressed', String(value));
   }
-  function renderWorkspaceProject() {
-    const entry=activeProjects[activeProject];
-    const count=activeProjects.length,list=$('#workspace-projects'),files=$('#workspace-media'),meta=$('#workspace-properties');
-    for(const b of list.children)b.setAttribute('aria-pressed',String(Number(b.dataset.project)===activeProject));
-    $('#workspace-project-title').textContent=entry?entry.project.title:'Aucun document ouvert';
-    $('#workspace-count').textContent=entry?'Projet '+(activeProject+1)+' sur '+count:'Aucun projet';
-    $('#workspace-prev').disabled=activeProject<=0;
-    $('#workspace-next').disabled=activeProject<0||activeProject>=count-1;
-    files.replaceChildren();meta.replaceChildren();
-    if(entry){
-      const media=projectMedia(entry.project);
-      if(media.length>1)media.forEach((m,i)=>{
-        const kind=m.type.startsWith('video/')?'Vidéo':'Image';
-        const b=button(kind+' '+(i+1),'workspace-media-button',()=>{
-          activeMedium=i;trueSize=false;showWorkspaceMedia();
-        });
-        b.dataset.medium=String(i);b.setAttribute('aria-pressed',String(i===activeMedium));
-        files.append(b);
-      });
-      renderDetails(meta,entry,false);
-    }
-    if(!meta.children.length)meta.append(element('p',entry?'Pas de détails supplémentaires.':'Les détails du projet s’afficheront ici.','workspace-info-empty'));
-    files.hidden=!files.children.length;
-    $('#workspace-main').scrollTop=0;
-    showWorkspaceMedia();
-  }
-  function openApp(app,opener) {
-    if(!hasApp(app))return;
-    if(!workspace.hidden&&!workspace.classList.contains('window-leaving')&&activeApp===app){
-      closePanels();workspace.focus({preventScroll:true});return;
-    }
-    const restoreOpener=opener?.closest('.popover')?state.opener:opener;
-    closePanels();
-    if(projectsWindow.classList.contains('window-leaving')){macWindows.hideNow(projectsWindow);clearMedia($('#project-preview'));}
-    else if(!projectsWindow.hidden)hideProjects(false,true,false);
-    if(!workspace.hidden&&!workspace.classList.contains('window-leaving'))parkWorkspace(false);
-    else if(!workspace.hidden)macWindows.hideNow(workspace);
-    state.workspaceOpener=restoreOpener;
-    const saved=workspaceMemory.get(app);workspaceMemory.delete(app);
-    activeApp=app;activeProjects=entries.filter(e=>e.app===app);
-    activeProject=activeProjects.length?Math.min(saved?.project??0,activeProjects.length-1):-1;
-    activeMedium=saved?.medium||0;trueSize=saved?.zoom||false;
-    const profile=workspaceProfiles[app];
-    workspace.dataset.mode=profile.mode;
-    $('#workspace-title').textContent=names[app];
-    $('#workspace-app-icon').replaceChildren(icon(app));
-    $('#workspace-stage-label').textContent=profile.stage;
-    $('#workspace-list-label').textContent=profile.list;
-    const list=$('#workspace-projects');
-    list.replaceChildren();
-    activeProjects.forEach((entry,i)=>{
-      const b=button('','workspace-project-button',()=>selectWorkspaceProject(i,true));
-      const m=projectMedia(entry.project)[0];
-      if(m&&m.type.startsWith('image/')){
-        const thumbnail=viewer(m,entry.project.title,true);thumbnail.alt='';b.append(thumbnail);
-      }else b.append(element('span','',m?'workspace-film-icon':'file-icon'));
-      b.append(element('span',entry.project.title));b.dataset.project=String(i);
-      list.append(b);
+
+  function renderEntry(direction = 0) {
+    const {entry, group} = current;
+    const i = group.indexOf(entry);
+    $('#workspace-title').replaceChildren(icon(entry.app),element('span',names[entry.app],'software-name'));
+    workspace.dataset.mode = ({touchdesigner:'node', aftereffects:'motion', premiere:'motion', blender:'render'})[entry.app] || 'canvas';
+    $('#workspace-count').textContent = (i+1) + ' / ' + group.length;
+    $('#workspace-prev').disabled = i === 0;
+    $('#workspace-next').disabled = i === group.length - 1;
+    const files = $('#workspace-media');
+    files.replaceChildren();
+    files.hidden = entry.media.length < 2;
+    if (!files.hidden) entry.media.forEach((m, n) => {
+      const kind = m.type.startsWith('video/') ? 'Vidéo' : 'Image';
+      files.append(button(kind + ' ' + (n+1), 'workspace-media-button', () => {
+        if (medium === n) return;
+        medium = n; trueSize = false; showMedia();
+      }));
     });
-    if(!list.children.length)list.append(element('p','Aucun projet pour le moment.','workspace-info-empty'));
-    renderWorkspaceProject();
-    if(compact.matches) $('.workspace-body').scrollTop=0;
-    macWindows.show(workspace,opener?.closest('.popover')?locationButton(app):opener,saved?.frame);
-    list.scrollTop=0;list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
-    const video=$('#workspace-stage video');
-    if(video&&Number.isFinite(saved?.time)&&saved.time>0){
-      const seek=()=>{if(Number.isFinite(video.duration))video.currentTime=Math.min(saved.time,video.duration);};
-      if(video.readyState>0)seek();else video.addEventListener('loadedmetadata',seek,{once:true});
+    files.scrollLeft = 0;
+    renderDetails(entry);
+    showMedia();
+    announce(entry.project.title + ', projet ' + (i+1) + ' sur ' + group.length);
+    const body = $('.workspace-body');
+    if (!body.animate) return;
+    body.getAnimations().forEach(a => a.cancel());
+    if (direction && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      body.animate([{opacity:.42},{opacity:1}], {duration:165,easing:'ease-out'});
     }
-    announce(names[app]+' ouvert');updateDock();
   }
-  function closeWorkspace(restoreFocus=false,park=false,animate=true) {
-    if(workspace.hidden)return;
-    const stage=$('#workspace-stage'),target=locationButton(activeApp),origin=state.workspaceOpener;
-    if(park){
-      const video=stage.querySelector('video');
-      workspaceMemory.set(activeApp,{
-        project:activeProject,medium:activeMedium,zoom:trueSize,time:video?.currentTime||0,frame:macWindows.geometry(workspace)
-      });
-    }else workspaceMemory.delete(activeApp);
-    pauseVideos(workspace);
-    const finish=()=>{clearMedia(stage);if(restoreFocus)focusBack(park?target:origin,target);updateDock();};
-    if(animate){macWindows.hide(workspace,{target,minimize:park,done:finish});updateDock();}
-    else{macWindows.hideNow(workspace);finish();}
+  function step(direction) {
+    const {entry, group} = current;
+    const next = group[group.indexOf(entry)+direction];
+    if (!next) return;
+    current.entry = next; medium = 0; trueSize = false;
+    renderEntry(direction);
+    updateDock();
+    const pressed = direction > 0 ? $('#workspace-next') : $('#workspace-prev');
+    if (pressed.disabled) $(direction > 0 ? '#workspace-prev' : '#workspace-next').focus({preventScroll:true});
   }
-  function parkWorkspace(animate){closeWorkspace(animate,true,animate);}
-  macWindows.wire(workspace,{close:()=>closeWorkspace(true),minimize:()=>parkWorkspace(true)});
-  macWindows.wire(projectsWindow,{close:()=>hideProjects(true),minimize:()=>hideProjects(true,true)});
-  installDock();
-  $('#workspace-all').addEventListener('click',()=>openProjects(locationButton('works')));
-  $('#workspace-prev').addEventListener('click',()=>selectWorkspaceProject(activeProject-1));
-  $('#workspace-next').addEventListener('click',()=>selectWorkspaceProject(activeProject+1));
-  $('#workspace-zoom').addEventListener('click',()=>{
-    trueSize=!trueSize;
-    // Ce bouton ne concerne que les images. Il ne recharge pas le média.
-    $('#workspace-stage').classList.toggle('actual-size',trueSize);
-    $('#workspace-zoom').textContent=trueSize?'Adapter à la fenêtre':'Taille réelle';
-    $('#workspace-zoom').setAttribute('aria-pressed',String(trueSize));
-  });
-  function home(reset=false){
-    closePanels();
-    if(!projectsWindow.hidden)hideProjects(false,!reset,false);
-    if(!workspace.hidden)closeWorkspace(false,!reset,false);
-    if(reset){galleryMemory=null;workspaceMemory.clear();}
+  const shown = win => !win.hidden && !win.classList.contains('window-leaving');
+  const other = win => win === workspace ? projectsWindow : workspace;
+  const dockFor = win => dockButtons.get(win === workspace ? current?.entry.app : 'works') || dockButtons.get('works');
+  function updateDock() {
+    for (const [key, b] of dockButtons) {
+      const isGallery = key === 'works', win = isGallery ? projectsWindow : workspace;
+      const showing = shown(win) && (isGallery || current?.entry.app === key);
+      const running = showing || (isGallery ? galleryParked : savedApps.has(key));
+      const foreground = showing && active === win;
+      b.classList.toggle('dock-running', running);
+      b.classList.toggle('dock-active', foreground);
+      if (foreground && compact.matches) b.scrollIntoView({block:'nearest',inline:'nearest'});
+      b.setAttribute('aria-label', b.title + ' (Dock)' + (foreground ? ', actif' : running ? ', ouvert' : ''));
+    }
+  }
+  function installDock() {
+    for (const key of ['works', ...appKeys]) {
+      const label = key === 'works' ? 'Projets' : names[key];
+      const b = button('', 'dock-item', () => key === 'works' ? openProjects(b) : openApp(key, b));
+      b.title = label;
+      if (key === 'works') b.append(artwork('finder','finder-icon'));
+      else b.append(icon(key));
+      b.append(element('span',label,'dock-label'));
+      dockButtons.set(key, b);
+      $('#desktop-dock').append(b);
+    }
+    const folderButton = button('', 'dock-item dock-folder', () => {
+      openProjects(folderButton);
+      filter('all','');
+    });
+    folderButton.title = 'Tous les projets';
+    folderButton.append(icon('all'),element('span','Tous les projets','dock-label'));
+    $('#desktop-dock').append(folderButton);
     updateDock();
   }
+  function focusBack(node, fallback) {
+    const usable = node?.isConnected && !node.closest('[hidden],[inert],.window-leaving') && node.getClientRects().length;
+    (usable ? node : fallback)?.focus({preventScroll:true});
+  }
+  function activate(win) {
+    active = win;
+    if (win !== workspace) pauseVideos();
+    for (const w of [projectsWindow,workspace]) {
+      w.classList.toggle('front', w === win);
+      w.inert = w.classList.contains('window-leaving') || (compact.matches && win !== w);
+    }
+    for (const b of document.querySelectorAll('.desktop-app')) b.tabIndex = win ? -1 : 0;
+    document.body.classList.toggle('window-open', !!win);
+    if (win === projectsWindow) nextPoster();
+    updateDock();
+  }
+  let galleryParked = false, initialized = false;
+  function show(win, opener, frame) {
+    const origin = opener?.closest('.popover') ? state.opener : opener;
+    closePanels();
+    if (!shown(win)) {
+      backTo.set(win, origin);
+      win.inert = false;
+      wm.show(win, origin, frame);
+    }
+    activate(win);
+    win.focus({preventScroll:true});
+  }
+  function openProjects(opener) {
+    if (!initialized) { filters(); filter('all',''); initialized = true; }
+    const geometry = galleryParked ? wm.geometry(projectsWindow) : null;
+    galleryParked = false;
+    show(projectsWindow,opener,geometry);
+    announce($('#projects-status').textContent);
+  }
+  function remember() {
+    savedApps.set(current.entry.app, {...current, medium, trueSize,
+      time:stage.querySelector('video')?.currentTime || 0, frame:wm.geometry(workspace)});
+  }
+  function openEntry(entry, group, opener, saved = null) {
+    if (shown(workspace) && current.entry.app !== entry.app) remember();
+    savedApps.delete(entry.app);
+    current = {entry, group};
+    medium = saved?.medium || 0;
+    trueSize = saved?.trueSize || false;
+    const already = shown(workspace);
+    backTo.set(workspace, opener?.closest('.popover') ? state.opener : opener);
+    renderEntry(already ? 1 : 0);
+    show(workspace,opener,saved?.frame);
+    if (saved?.time) {
+      const video = stage.querySelector('video');
+      video?.addEventListener('loadedmetadata', () => {
+        if (Number.isFinite(video.duration)) video.currentTime = Math.min(saved.time,video.duration);
+      },{once:true});
+    }
+  }
+  function openApp(key, opener) {
+    if (!hasApp(key)) return;
+    if (shown(workspace) && current.entry.app === key) { show(workspace,opener); return; }
+    const saved = savedApps.get(key);
+    const group = saved?.group || entries.filter(e => e.app === key);
+    if (!group.length) {
+      openProjects(opener);
+      filter(key,'');
+      announce('Aucun projet dans ' + names[key]);
+      return;
+    }
+    openEntry(saved?.entry || group[0],group,opener,saved);
+  }
+  function dismiss(win, minimize = false, restore = true) {
+    if (!shown(win)) return;
+    const target = dockFor(win), origin = backTo.get(win);
+    if (win === workspace) {
+      pauseVideos();
+      if (minimize) remember();
+    } else galleryParked = minimize;
+    wm.hide(win,{target,minimize,done:() => {
+      if (win === workspace) clearMedia(stage);
+    }});
+    const remaining = shown(other(win)) ? other(win) : null;
+    activate(remaining);
+    if (!restore) return;
+    if (remaining) {
+      focusBack(remaining.contains(origin) ? origin : null, remaining);
+    } else focusBack(minimize ? target : origin, target);
+  }
+  function returnToGallery() {
+    const origin = backTo.get(workspace);
+    const fromCard = origin?.matches('.project-card');
+    const key = current.entry.app;
+    dismiss(workspace,false,false);
+    openProjects(dockButtons.get('works'));
+    if (!fromCard) filter(key,'');
+    focusBack(fromCard ? origin : gallery.querySelector('.project-card'), projectsWindow);
+  }
+  function home(reset = false) {
+    closePanels();
+    if (shown(workspace) && !reset) remember();
+    if (shown(projectsWindow)) galleryParked = !reset;
+    wm.hideNow(workspace); wm.hideNow(projectsWindow);
+    clearMedia(stage);
+    if (reset) {
+      galleryParked = false; savedApps.clear();
+      if (initialized) { locations.length = 0; cursor = -1; filter('all',''); setView('grid'); }
+    }
+    activate(null);
+    $('.project-shortcut').focus({preventScroll:true});
+  }
+  for (const win of [projectsWindow,workspace]) {
+    wm.wire(win, {close:() => dismiss(win), minimize:() => dismiss(win,true)});
+    const foreground = () => { if (shown(win) && active !== win) activate(win); };
+    win.addEventListener('pointerdown',foreground);
+    win.addEventListener('focusin',foreground);
+  }
+  compact.addEventListener('change', () => activate(active));
+  document.addEventListener('visibilitychange', () => document.hidden ? pauseVideos() : nextPoster());
+  installDock();
+  $('#workspace-all').onclick = returnToGallery;
+  $('#workspace-prev').onclick = () => step(-1);
+  $('#workspace-next').onclick = () => step(1);
+  $('#workspace-zoom').onclick = () => setZoom(!trueSize);
   document.addEventListener('click', (event) => {
     const appButton = event.target.closest('[data-app]');
     if (appButton) { openApp(appButton.dataset.app,appButton); return; }
@@ -462,8 +638,7 @@
   document.addEventListener('keydown', event=>{
     if (event.key === 'Escape') {
       if (state.panel) closePanels(true);
-      else if (!projectsWindow.hidden) hideProjects(true);
-      else if (!workspace.hidden) closeWorkspace(true);
+      else if (active) dismiss(active);
     }
   });
 })();

@@ -42,8 +42,8 @@
     const rect=win.getBoundingClientRect(),bounds=desktop.getBoundingClientRect();
     const baseLeft=rect.left-state.x,baseTop=rect.top-state.y;
     const minX=bounds.left+8-baseLeft,maxX=Math.max(minX,bounds.right-8-baseLeft-rect.width);
-    const minY=bounds.top+4-baseTop;
-    const maxY=Math.max(minY,bounds.bottom-74-baseTop-rect.height);
+    const minY=bounds.top+document.querySelector('.menubar').offsetHeight+4-baseTop;
+    const maxY=Math.max(minY,document.querySelector('.desktop-dock').getBoundingClientRect().top-6-baseTop-rect.height);
     set(win,{x:Math.min(maxX,Math.max(minX,state.x)),y:Math.min(maxY,Math.max(minY,state.y)),max:false});
   }
   function hideNow(win){
@@ -52,9 +52,10 @@
   function show(win,anchor,previous=null){
     stop(win);win.hidden=false;set(win,previous?{...previous}:{x:0,y:0,max:false});clamp(win);
     const p=anchorOffset(win,anchor);
-    const from=real(anchor)?0.18:0.95;
+    const from=real(anchor)?0.955:0.98;
+    p.x*=.06; p.y*=.06;
     run(win,[{transform:'translate('+p.x+'px,'+p.y+'px) scale('+from+')',opacity:0.05},
-      {transform:'translate(0,0) scale(1)',opacity:1}],previous?280:245,'cubic-bezier(.15,.83,.31,1)');
+      {transform:'translate(0,0) scale(1)',opacity:1}],win.id==='workspace-window'?245:210,'cubic-bezier(.15,.83,.31,1)');
     win.focus({preventScroll:true});
   }
   function hide(win,{target=null,minimize=false,done}={}){
@@ -64,9 +65,8 @@
     if(minimize){
       const p=anchorOffset(win,target);
       run(win,[{transform:'none',opacity:1},
-        {transform:'translate('+(p.x*.37)+'px,'+(p.y*.63)+'px) scale(.6,.36)',opacity:.91,offset:.60},
-        {transform:'translate('+p.x+'px,'+p.y+'px) scale(.09,.065)',opacity:0}],
-      295,'cubic-bezier(.43,0,.2,1)',finish,true);
+        {transform:'translate('+(p.x*.08)+'px,'+(p.y*.12)+'px) scale(.91)',opacity:0}],
+      155,'cubic-bezier(.43,0,.2,1)',finish,true);
     }else{
       run(win,[{transform:'scale(1)',opacity:1},{transform:'scale(.94)',opacity:0}],160,'ease-in',finish,true);
     }
