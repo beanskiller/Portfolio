@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#08000e">
   <meta name="description" content="Le bureau créatif de Gabriel Coutisson. Portfolio interactif : graphisme, image et création numérique.">
-  <title>Gabriel Coutisson — Portfolio</title>
+  <title>beanskiller — Gabriel Coutisson</title>
   <link rel="icon" href="assets/logo.png">
   <link rel="preload" as="image" href="assets/wallpaper.webp">
-  <link rel="stylesheet" href="styles.css?v=emblem-local">
+  <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="macos-shell.css">
   <link rel="stylesheet" href="phone.css" media="(max-width: 700px), (pointer: coarse) and (max-height: 520px)">
 </head>
@@ -23,22 +23,26 @@
   <header class="menubar" aria-label="Barre du bureau">
     <nav class="nav-left" aria-label="Navigation principale">
       <button class="brand-icon" data-action="home" aria-label="Retour au bureau" title="Bureau"><img src="assets/emblem.svg" alt="" width="20" height="20"></button>
-      <button class="portfolio-name" data-action="home">My portfolio</button>
-      <button data-action="works" aria-haspopup="true" aria-expanded="false">Travaux</button>
-      <button data-action="contact" aria-haspopup="true" aria-expanded="false">Contact</button>
-      <button data-action="about" aria-haspopup="true" aria-expanded="false">Moi</button>
+      <button class="portfolio-name" data-action="home">beanskiller</button>
+      <button data-action="projects">Projets</button>
+      <button data-action="contact" aria-expanded="false">Contact</button>
+      <button data-action="about" aria-expanded="false">Moi</button>
     </nav>
     <div class="nav-right">
-      <button id="wifi-button" class="status-button" data-action="wifi" aria-label="Wi-Fi" aria-haspopup="true" aria-expanded="false" aria-controls="wifi-panel"><svg><use href="#wifi-icon"/></svg></button>
-      <button class="status-button secondary-status" data-action="search" aria-label="Rechercher" aria-haspopup="true" aria-expanded="false"><svg><use href="#search-icon"/></svg></button>
-      <button class="status-button secondary-status" data-action="about" aria-label="Gabriel Coutisson" aria-haspopup="true" aria-expanded="false"><svg><use href="#user-icon"/></svg></button>
-      <button class="status-button secondary-status" data-action="controls" aria-label="Réglages du bureau" aria-haspopup="true" aria-expanded="false"><svg><use href="#controls-icon"/></svg></button>
+      <button id="wifi-button" class="status-button" data-action="wifi" aria-label="Wi-Fi" aria-expanded="false" aria-controls="wifi-panel"><svg><use href="#wifi-icon"/></svg></button>
+      <button class="status-button secondary-status" data-action="search" aria-label="Rechercher" aria-expanded="false"><svg><use href="#search-icon"/></svg></button>
+      <button class="status-button secondary-status" data-action="about" aria-label="Gabriel Coutisson" aria-expanded="false"><svg><use href="#user-icon"/></svg></button>
+      <button class="status-button secondary-status" data-action="controls" aria-label="Réglages du bureau" aria-expanded="false"><svg><use href="#controls-icon"/></svg></button>
       <time id="clock" aria-label="Date et heure"></time>
     </div>
   </header>
 
   <main id="desktop" aria-label="Bureau créatif de Gabriel Coutisson">
     <div class="wallpaper" aria-hidden="true"></div>
+    <button class="project-shortcut" data-action="projects">
+      <span class="folder-icon" aria-hidden="true"><img src="assets/emblem.svg" width="32" height="32" alt=""></span>
+      <span>Projets</span>
+    </button>
     <div class="desktop-apps" aria-label="Applications créatives">
       <button class="desktop-app app-indesign" data-app="indesign" aria-label="InDesign" title="InDesign"><img src="assets/indesign.svg" alt="" draggable="false"><span class="app-caption">InDesign</span></button>
       <button class="desktop-app app-photoshop" data-app="photoshop" aria-label="Ouvrir Photoshop" title="Photoshop"><img src="assets/photoshop.svg" alt="" draggable="false"><span class="app-caption">Photoshop</span></button>
@@ -47,49 +51,52 @@
       <button class="desktop-app app-illustrator" data-app="illustrator" aria-label="Illustrator" title="Illustrator"><img src="assets/illustrator.svg" alt="" draggable="false"><span class="app-caption">Illustrator</span></button>
       <button class="desktop-app app-touchdesigner" data-app="touchdesigner" aria-label="TouchDesigner" title="TouchDesigner"><img src="assets/touchdesigner.png" alt="" draggable="false"><span class="app-caption">TouchDesigner</span></button>
     </div>
+    <section id="projects-window" class="app-window projects-window" role="dialog" aria-modal="false" aria-labelledby="projects-title" tabindex="-1" hidden>
+      <div class="window-titlebar"><div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="close-projects" data-window-control="close" type="button" aria-label="Fermer les projets" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div><h2 id="projects-title" class="window-name">Projets</h2></div>
+      <div class="explorer-toolbar">
+        <button id="reset-filters" type="button" class="action" hidden>Tous</button>
+        <select id="software" aria-label="Logiciel"></select>
+        <select id="discipline" aria-label="Discipline" hidden></select>
+      </div>
+      <div class="explorer-body">
+        <aside class="explorer-sidebar" aria-label="Logiciels">
+          <h3>Logiciels</h3>
+          <nav id="project-folders" aria-label="Dossiers de logiciels"></nav>
+        </aside>
+        <div id="projects-list" role="region" aria-label="Galerie"></div>
+      </div>
+      <div id="projects-status" class="explorer-status" aria-live="polite"></div>
+    </section>
     <section id="workspace-window" class="app-window workspace-window" role="dialog" aria-modal="false" aria-labelledby="workspace-title" tabindex="-1" hidden>
       <div class="window-titlebar">
         <div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="workspace-close" data-window-control="close" type="button" aria-label="Fermer le plan de travail" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div>
         <h2 class="window-name" id="workspace-title">Plan de travail</h2>
       </div>
       <div class="workspace-toolbar">
-        <button id="workspace-all" type="button">Tous les travaux</button>
-        <span class="workspace-toolbar-icon" id="workspace-app-icon" aria-hidden="true"></span>
-        <h3 id="workspace-project-title">Aucun document ouvert</h3>
+        <button id="workspace-all" type="button">← Projets</button>
+        <button type="button" data-action="contact" aria-expanded="false">Contact</button>
       </div>
       <div class="workspace-body">
-        <aside class="workspace-library" aria-labelledby="workspace-list-label">
-          <h3 class="workspace-panel-title" id="workspace-list-label">Documents</h3>
-          <div id="workspace-projects"></div>
-        </aside>
-        <section class="workspace-main" id="workspace-main" aria-labelledby="workspace-stage-label">
-          <div class="workspace-monitor-bar">
-            <h4 id="workspace-stage-label">Plan de travail</h4>
+        <section class="workspace-main" id="workspace-main" aria-label="Médias du projet">
+          <div id="workspace-stage" class="workspace-stage"></div>
+          <div class="media-controls">
+            <div id="workspace-media" class="workspace-media" role="group" aria-label="Médias du projet" hidden></div>
             <button type="button" id="workspace-zoom" aria-pressed="false" hidden>Taille réelle</button>
           </div>
-          <div id="workspace-stage" class="workspace-stage"></div>
-          <div id="workspace-media" class="workspace-media" aria-label="Médias du projet" hidden></div>
         </section>
-        <aside class="workspace-inspector" aria-label="Infos du projet">
-          <h3 class="workspace-panel-title">Infos du projet</h3>
-          <div id="workspace-properties"></div>
+        <aside class="workspace-inspector" aria-labelledby="workspace-project-title">
+          <div id="workspace-properties">
+            <p id="project-kicker"></p>
+            <h3 id="workspace-project-title"></h3>
+            <div id="project-details"></div>
+          </div>
         </aside>
       </div>
       <footer class="workspace-footer">
-        <button type="button" id="workspace-prev">Précédent</button>
+        <button type="button" id="workspace-prev">← Précédent</button>
         <span id="workspace-count" aria-live="polite"></span>
-        <button type="button" id="workspace-next">Suivant</button>
+        <button type="button" id="workspace-next">Suivant →</button>
       </footer>
-    </section>
-    <section id="projects-window" class="app-window projects-window" role="dialog" aria-modal="false" aria-labelledby="projects-title" tabindex="-1" hidden>
-      <div class="window-titlebar"><div class="traffic-lights" aria-label="Commandes de fenêtre"><button class="traffic close" id="close-projects" data-window-control="close" type="button" aria-label="Fermer les projets" title="Fermer"><span aria-hidden="true">×</span></button><button class="traffic minimize" data-window-control="minimize" type="button" aria-label="Réduire dans le Dock" title="Réduire"><span aria-hidden="true">−</span></button><button class="traffic maximize" data-window-control="maximize" type="button" aria-label="Agrandir la fenêtre" title="Agrandir"><span aria-hidden="true">+</span></button></div><h2 id="projects-title" class="window-name">Travaux</h2></div>
-      <div class="explorer-toolbar"><span class="folder-icon" aria-hidden="true"></span><span id="project-location">Bureau / Travaux</span></div>
-      <div class="explorer-body">
-        <aside class="explorer-sidebar" aria-label="Logiciels"><div class="explorer-column-title">Dossiers</div><nav id="project-folders" aria-label="Dossiers de logiciels"></nav></aside>
-        <section class="explorer-list" aria-label="Fichiers du dossier"><div class="explorer-column-title explorer-list-header"><span>Nom</span><span>Année</span></div><div id="projects-list"></div></section>
-        <section id="project-preview" class="explorer-preview" aria-label="Aperçu du projet"></section>
-      </div>
-      <div id="projects-status" class="explorer-status" aria-live="polite"></div>
     </section>
     <nav id="desktop-dock" class="desktop-dock" aria-label="Dock"></nav>
   </main>
@@ -102,11 +109,11 @@
     </div>
     <div class="separator"></div><button class="wifi-settings" id="wifi-settings">Réglages Wi-fi…</button>
   </section>
-  <section id="info-panel" class="popover info-panel" aria-label="Menu du bureau" hidden></section>
+  <section id="info-panel" tabindex="-1" class="popover info-panel" aria-label="Menu du bureau" hidden></section>
   <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
-  <script src="projects-data.js"></script>
-  <script src="window-manager.js?v=phone"></script>
-  <script src="app.js?v=phone"></script>
-  <script src="wallpaper-motion.js?v=emblem-local"></script>
+  <script defer src="projects-data.js"></script>
+  <script defer src="window-manager.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="wallpaper-motion.js"></script>
 </body>
 </html>
