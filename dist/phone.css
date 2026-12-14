@@ -16,7 +16,7 @@
 .nav-left, .nav-right { min-width: 0; }
 .menubar button { height: 44px; padding: 0 8px; font-size: 13px; }
 .menubar .brand-icon { width: 40px; padding: 0; }
-.menubar .portfolio-name { display: none; }
+.menubar .portfolio-name,.menubar .mac-menu { display:none; }
 .menubar .status-button { width: 40px; padding: 0; }
 .menubar .secondary-status { display: none; }
 #clock { min-width: 0; padding: 0 0 0 4px; font-size: 12px; }
@@ -31,8 +31,20 @@
 
 
 .wallpaper { background-size:auto 78%; background-position:center top; }
-.wallpaper-layers,.desktop-apps { display:none; }
-.project-shortcut { top:64%; }
+.wallpaper-layers,.history,.finder-search,.dock-folder { display:none; }
+.desktop-apps {
+  left:var(--edge-left); right:var(--edge-right); top:auto; bottom:calc(var(--phone-dock) + 6dvh);
+  width:auto; max-width:360px; margin:auto; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0;
+}
+.desktop-app { font-size:12px; }
+.desktop-app svg { width:62px; height:56px; }
+.projects-window .traffic-lights { width:auto; border:0; padding-left:0; }
+.projects-window .window-titlebar { background:var(--mac-chrome); }
+.explorer-status { margin:0; }
+.view-switch { border:0; padding:0; gap:0; }
+#projects-title { max-width:calc(100% - 100px); }
+.view-switch button { width:44px; }
+.dock-item .finder-icon { width:35px; height:35px; }
 .desktop-dock {
   --dock-icon:44px; max-width:calc(100% - var(--edge-left) - var(--edge-right));
   bottom:calc(6px + var(--safe-bottom)); gap:0; justify-content:flex-start;
@@ -40,8 +52,7 @@
 }
 .dock-item { height:48px; }
 .dock-item .explorer-app-icon { width:34px; height:34px; }
-.dock-item .folder-icon { width:28px; height:21px; }
-.dock-item :is(.explorer-app-icon,.folder-icon,.file-icon) { transform:none!important; }
+.dock-item > :first-child { transform:none!important; }
 .dock-item .dock-label { display:none!important; }
 .desktop-dock .dock-item:focus-visible { outline-offset:-2px; }
 .app-window,.app-window.workspace-window,.app-window.window-maximized {
@@ -58,6 +69,7 @@
 .window-name { font-size:14px; }
 .workspace-toolbar,.explorer-toolbar { grid-area:2/1; margin:0; padding:0 6px; justify-self:stretch; max-width:none; }
 .workspace-toolbar { grid-area:1/1; justify-self:end; }
+.workspace-toolbar svg,.workspace-footer svg { width:13px; height:13px; }
 .workspace-toolbar [data-action=contact] { display:none; }
 #workspace-title { min-width:0; margin-right:91px; }
 #workspace-title .software-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -67,6 +79,7 @@
 #reset-filters::before { content:none; }
 .explorer-toolbar select { flex:1; max-width:none; min-width:0; width:0; }
 .app-window button:not(.project-card),.app-window select,.project-link { min-height:44px; }
+.app-window .traffic { color:#291500cc; }
 .explorer-body { grid-template-columns:minmax(0,1fr); }
 #projects-list { grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr)); padding:10px; gap:12px 8px; }
 .explorer-status { line-height:29px; }
@@ -90,12 +103,14 @@
 .empty-gallery h3 { font-size:19px; }
 @media (max-width:350px) {
   .menubar button { padding:0 5px; }
-  #clock { display:none; }
+  #clock,.view-switch { display:none; }
   .desktop-dock { --dock-icon:41px; }
 }
 @media (orientation:landscape) and (max-height:520px) {
   .wallpaper { background-size:cover; background-position:center; }
-  .project-shortcut { left:16%; top:34%; }
+  .desktop-apps { right:var(--edge-right); left:auto; top:calc(var(--bar-height) + var(--safe-top) + 4px); bottom:auto; grid-template-columns:100px; }
+  .desktop-app { gap:0; }
+  .desktop-app svg { width:48px; height:44px; }
   .app-window.workspace-window { grid-template-rows:46px minmax(0,1fr) 48px; }
   .workspace-main { grid-template-rows:clamp(140px,43dvh,223px) auto; }
 }

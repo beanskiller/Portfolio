@@ -1,6 +1,6 @@
 # Portfolio de Gabriel Coutisson
 
-Reproduction du fichier **Maquette sit portfolio.fig** en HTML, CSS et JavaScript natifs, sans dépendance et sans compilation.
+Adaptation du fichier **Maquette sit portfolio.fig** en HTML, CSS et JavaScript natifs, sans dépendance et sans compilation.
 
 ## Lancer
 
@@ -22,9 +22,11 @@ Ouvrir http://127.0.0.1:4173. Le dossier `dist` peut aussi être hébergé tel q
 
 ## Explorer le bureau
 
-Le dossier **Projets** ouvre la galerie. On peut la filtrer par logiciel et, si plusieurs catégories sont renseignées, par discipline. **Tous** efface les filtres. Un clic sur une carte ouvre sa fiche. Les flèches Précédent et Suivant parcourent la sélection. **← Projets** retrouve la carte de départ et sa position dans la liste.
+Le dossier **Projets** ouvre la galerie. On peut la filtrer par logiciel et, si plusieurs catégories sont renseignées, par discipline. **Tous** efface les filtres. Un clic sur une carte ouvre sa fiche. Les flèches Précédent et Suivant parcourent la sélection. **Projets** retrouve la carte de départ et sa position dans la liste.
 
-Les icônes des logiciels donnent accès à leurs projets. Le Dock marque les fenêtres ouvertes par un point et la fenêtre active par un trait. La galerie et une fiche peuvent rester ouvertes ensemble. Sur téléphone, le Dock permet de passer de l’une à l’autre. S’il contient beaucoup de logiciels, on peut le faire défiler latéralement.
+Sur ordinateur, le menu **Présentation** et les deux boutons de la barre d’outils permettent de passer des icônes à la liste. Les chevrons parcourent les dossiers déjà consultés. Sur grand écran, la recherche porte sur les titres, les logiciels, les outils, les années et les catégories. Échap efface une recherche en cours.
+
+Le menu **Fenêtre** permet de retrouver une fiche ou d’afficher le bureau. Dans le Dock, le Finder reprend la galerie avec ses filtres et le dossier bleu à droite du séparateur affiche tous les projets. Les icônes des logiciels donnent accès à leurs projets. Le Dock marque les fenêtres ouvertes par un point et la fenêtre active par un trait. La galerie et une fiche peuvent rester ouvertes ensemble. Sur téléphone, le Dock permet de passer de l’une à l’autre. S’il contient beaucoup de logiciels, on peut le faire défiler latéralement.
 
 **Contact** ouvre le profil public [@beanskiller](https://github.com/beanskiller) via un lien. Le menu Wi-Fi reste une simulation locale.
 

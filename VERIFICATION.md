@@ -14,6 +14,12 @@ Essais dans Chrome sur ordinateur, avec des fenêtres de test et un profil isol�
 - Import JSON, persistance après rechargement, modification, enregistrement et comparaison des données générées pour la sauvegarde et l’export avec les données attendues. Rejet d’une image dépassant 12 Mio.
 - Test complémentaire avec un export synthétique d’environ 73 Mio, deux fenêtres, plusieurs changements de fiche et lecture vidéo.
 
+## Présentation du Finder
+
+- Bascule entre icônes et liste, sélection depuis le menu Présentation et retour à la liste sur téléphone.
+- Recherche sans accents, navigation entre dossiers par les deux chevrons, effacement avec Échap et retour à tous les projets.
+- Restauration d’une fiche réduite via le menu Fenêtre et ouverture des raccourcis À propos et Contact depuis le bureau.
+
 ## Écrans
 
 | Dimensions CSS | Mode |

@@ -50,7 +50,26 @@
     panel.scrollTop = 0;
     const rect = button.getBoundingClientRect();
     panel.style.left = `${Math.max(8,Math.min(rect.left,innerWidth-288))}px`;
-    if (name === 'about') {
+    panel.dataset.panel = name;
+    if (name === 'view') {
+      panel.innerHTML = '<button class="menu-item" data-layout="grid">Par icônes</button><button class="menu-item" data-layout="list">Par liste</button>';
+      for (const b of panel.children) {
+        b.setAttribute('aria-pressed',String(b.dataset.layout === layout));
+        b.onclick = () => { openProjects(button); setView(b.dataset.layout); };
+      }
+    } else if (name === 'windows') {
+      panel.innerHTML = '<button class="menu-item" data-action="home">Afficher le bureau</button><div class="separator"></div><button class="menu-item" data-action="projects">Projets</button>';
+      if (shown(workspace)) {
+        const item = element('button',current.entry.project.title,'menu-item');
+        item.onclick = () => show(workspace,button);
+        panel.append(item);
+      }
+      for (const key of savedApps.keys()) {
+        const item = element('button',names[key],'menu-item');
+        item.dataset.app = key;
+        panel.append(item);
+      }
+    } else if (name === 'about') {
       panel.innerHTML = '<h2>Gabriel Coutisson</h2><p>Graphisme, identité visuelle, motion design, 3D et création interactive.</p><button class="menu-item" data-action="projects">Voir les projets →</button>';
     } else if (name === 'contact') {
       panel.innerHTML = '<h2>Gabriel Coutisson</h2><a class="project-link" href="https://github.com/beanskiller" target="_blank" rel="noopener noreferrer">GitHub · @beanskiller ↗</a>';
@@ -86,9 +105,20 @@
     const icon = iconPath(key);
     return `<button class="menu-item" data-app="${key}">${icon?`<img alt="" src="${icon}">`:''}<span>${names[key]}</span></button>`;
   };
+  function artwork(id, className) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg');
+    const use = document.createElementNS(ns,'use');
+    use.setAttribute('href','#'+id+'-art');
+    svg.setAttribute('class', className);
+    svg.setAttribute('aria-hidden','true');
+    svg.append(use);
+    return svg;
+  }
   function icon(key) {
+    if (key === 'all') return artwork('folder','folder-icon');
     const src = iconPath(key);
-    if (!src) return element('span','',key==='all'?'folder-icon':'file-icon');
+    if (!src) return artwork(key,'explorer-app-icon');
     const img=element('img','','explorer-app-icon');img.src=src;img.alt='';return img;
   }
   function button(text, cls, click) {
@@ -104,13 +134,46 @@
   let active = null, current = null, medium = 0, trueSize = false;
 
 
+  const search = $('#find-project');
+  const locations = [];
+  let cursor = -1, layout = 'grid';
+  function setView(mode) {
+    layout = mode;
+    gallery.classList.toggle('list-view', mode === 'list');
+    for (const b of document.querySelectorAll('[data-view]')) {
+      b.setAttribute('aria-pressed', String(mode === b.dataset.view));
+    }
+  }
+  function visit(index) {
+    if (!locations[index]) return;
+    locations[cursor].top = gallery.scrollTop;
+    cursor = index;
+    const {key, category, query, top} = locations[index];
+    filter(key, category, query, false);
+    gallery.scrollTop = top;
+  }
   function filters() {
+    $('#back').onclick = () => visit(cursor - 1);
+    $('#forward').onclick = () => visit(cursor + 1);
+    for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view);
+    search.oninput = () => {
+      locations[cursor].query = search.value;
+      filter(folder, $('#discipline').value, search.value, false);
+    };
+    search.onkeydown = event => {
+      if (event.key === 'Escape' && search.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        search.value = '';
+        search.oninput();
+      }
+    };
     const software = $('#software'), categories = $('#discipline');
     for (const key of ['all', ...appKeys]) {
       const label = key === 'all' ? 'Tous' : names[key];
       const b = button('', 'folder-button', () => filter(key, ''));
       b.dataset.folder = key;
-      b.append(icon(key), element('span', label));
+      b.append(icon(key), element('span', key === 'all' ? 'Tous les projets' : label));
       $('#project-folders').append(b);
       software.add(new Option(key === 'all' ? 'Logiciel' : label, key));
     }
@@ -123,25 +186,37 @@
       (compact.matches ? software : $('#project-folders button')).focus();
     };
     software.onchange = () => filter(software.value, '');
-    categories.onchange = () => filter(folder, categories.value);
+    categories.onchange = () => filter(folder, categories.value, search.value);
   }
 
-  function filter(key, category) {
+  function filter(key, category, query = '', record = true) {
+    const last = locations[cursor];
+    if (record && (!last || key !== last.key || category !== last.category || query !== last.query)) {
+      if (last) last.top = gallery.scrollTop;
+      locations.splice(++cursor, Infinity, {key, category, query, top:0});
+    }
+    $('#back').disabled = cursor <= 0;
+    $('#forward').disabled = cursor >= locations.length - 1;
+    if (search.value !== query) search.value = query;
+    const term = normalizeApps(query.trim());
+    $('#projects-title').textContent = key === 'all' ? 'Projets' : names[key];
     folder = key;
     $('#software').value = key;
     $('#discipline').value = category;
-    $('#reset-filters').hidden = key === 'all' && !category;
+    $('#reset-filters').hidden = key === 'all' && !category && !term;
     for (const b of $('#project-folders').children) {
       b.setAttribute('aria-current', String(b.dataset.folder === key));
     }
     const visible = entries.filter(e => (key === 'all' || e.app === key) &&
-      (!category || e.project.category === category));
+      (!category || e.project.category === category) && (!term ||
+      [e.project.title,e.project.tools,e.project.category,e.project.year,names[e.app]].some(value => normalizeApps(value).includes(term))));
     observer.disconnect(); pending.clear();
     gallery.replaceChildren();
     for (const entry of visible) {
       const { project: p, app, index, media } = entry;
       const card = button('', 'project-card', () => openEntry(entry, visible, card));
       card.dataset.index = index;
+      card.title = p.title;
       const cover = element('span', '', 'card-cover');
       const first = media[0], poster = media.find(m => m.type.startsWith('image/'));
       if (poster) {
@@ -162,12 +237,12 @@
       key === 'all' ? '' : names[key], category].filter(Boolean).join('  ·  ');
     if (!visible.length) {
       const empty = element('div', '', 'empty-gallery');
-      empty.append(icon('all'), element('h3', entries.length ? 'Aucun projet pour cette sélection' : 'Galerie en préparation'));
+      empty.append(icon('all'), element('h3', entries.length ? 'Aucun résultat' : 'Ce dossier est vide'));
       if (entries.length) empty.append(button('Voir tous les projets', 'action', () => {
         filter('all', '');
         gallery.querySelector('button').focus();
       }));
-      else empty.append(element('p', 'Graphisme, identité visuelle, motion design, 3D et création interactive.'),
+      else empty.append(element('p', 'Les projets de Gabriel Coutisson apparaîtront ici.'),
         button('Contact', 'action', e => { e.stopPropagation(); showPanel('contact', e.currentTarget); }));
       gallery.append(empty);
     }
@@ -402,12 +477,19 @@
       const label = key === 'works' ? 'Projets' : names[key];
       const b = button('', 'dock-item', () => key === 'works' ? openProjects(b) : openApp(key, b));
       b.title = label;
-      if (key !== 'works' && !iconPath(key)) b.append(element('span', label.slice(0,2), 'app-initials'));
-      else b.append(icon(key === 'works' ? 'all' : key));
+      if (key === 'works') b.append(artwork('finder','finder-icon'));
+      else b.append(icon(key));
       b.append(element('span',label,'dock-label'));
       dockButtons.set(key, b);
       $('#desktop-dock').append(b);
     }
+    const folderButton = button('', 'dock-item dock-folder', () => {
+      openProjects(folderButton);
+      filter('all','');
+    });
+    folderButton.title = 'Tous les projets';
+    folderButton.append(icon('all'),element('span','Tous les projets','dock-label'));
+    $('#desktop-dock').append(folderButton);
     updateDock();
   }
   function focusBack(node, fallback) {
@@ -421,7 +503,7 @@
       w.classList.toggle('front', w === win);
       w.inert = w.classList.contains('window-leaving') || (compact.matches && win !== w);
     }
-    for (const b of $$('.desktop-app,.project-shortcut')) b.tabIndex = win ? -1 : 0;
+    for (const b of document.querySelectorAll('.desktop-app')) b.tabIndex = win ? -1 : 0;
     document.body.classList.toggle('window-open', !!win);
     if (win === projectsWindow) nextPoster();
     updateDock();
@@ -513,7 +595,7 @@
     clearMedia(stage);
     if (reset) {
       galleryParked = false; savedApps.clear();
-      if (initialized) filter('all','');
+      if (initialized) { locations.length = 0; cursor = -1; filter('all',''); setView('grid'); }
     }
     activate(null);
     $('.project-shortcut').focus({preventScroll:true});
